@@ -1,11 +1,15 @@
 import QtQuick
 
-// Dice una lista de textos, uno detrás del otro, con la voz de Android (Qt TextToSpeech).
+// Dice una lista de textos, uno detrás del otro, con la voz de Android (Qt TextToSpeech) o, si se eligió
+// una salida de audio, con la de runik-acm-plugin (Sonido.qml).
 // El import va en createQmlObject para que la app abra aunque la APK no tenga ese módulo.
 Item {
     id: r
     visible: false
     property var tts: null
+    property var acm: null                // Voz de runik-acm-plugin, o null
+    property bool porAcm: false           // hablar por la salida elegida
+    readonly property bool _conAcm: porAcm && acm !== null
     property bool falta: false            // esta APK no tiene voz
     property var cola: []
     property var actual: null             // lo que está diciendo
@@ -27,15 +31,29 @@ Item {
     }
     Component.onDestruction: if (tts) tts.stop()
 
-    function decir(lista) { callar(); if (tts) cola = lista.slice() }
-    function callar() { cola = []; actual = null; _fin = 0; if (tts && tts.state === 1) tts.stop() }
+    function decir(lista) { callar(); if (tts || acm) cola = lista.slice() }
+    function callar() { cola = []; actual = null; _fin = 0; _parar() }
 
     function pausar() {
         pausada = true
         if (actual && !_fin) cola = [actual].concat(cola)
         actual = null
         _fin = 0
+        _parar()
+    }
+    function _parar() {
         if (tts && tts.state === 1) tts.stop()
+        if (acm && acm.hablando) acm.callar()
+    }
+    function _ocupada() {
+        if (_conAcm) return acm.hablando
+        return tts !== null && (tts.state === 1 || tts.state === 4)
+    }
+    // Dice esto ya, y después sigue con lo que venía
+    function intercalar(texto) {
+        let L = actual && !_fin ? [actual].concat(cola) : cola
+        callar()
+        cola = [{ t: texto, c: -1, i: -1, k: -1 }].concat(L)
     }
     function seguir() { pausada = false }
 
@@ -43,12 +61,12 @@ Item {
     // Se miran seguido, en lugar de confiar solo en las señales: si el motor de voz se saltea
     // un aviso, el relato sigue igual.
     Timer {
-        interval: 250; repeat: true; running: r.hablando && !r.pausada && r.tts !== null
+        interval: 250; repeat: true; running: r.hablando && !r.pausada && (r.tts !== null || r._conAcm)
         onTriggered: {
-            let e = r.tts.state, pasaron = Date.now() - r._desde
+            let ocupada = r._ocupada(), pasaron = Date.now() - r._desde
             if (r.actual && !r._fin) {
-                if (e === 1) r._empezo = true
-                if ((e === 1 || e === 4) && pasaron < 45000) return
+                if (ocupada) r._empezo = true
+                if (ocupada && pasaron < 45000) return
                 if (!r._empezo && pasaron < 4000) return
                 r._fin = Date.now()
             }
@@ -59,14 +77,14 @@ Item {
                 r._fin = 0
                 if (!r.cola.length) { r.termino(); return }
             }
-            if (e === 1 && pasaron < 45000) return
+            if (ocupada && pasaron < 45000) return
             let L = r.cola.slice(), x = L.shift()
             r.cola = L
             r._empezo = false
             r._desde = Date.now()
             r.actual = x
             r.empieza(x)
-            r.tts.say(x.t)
+            if (r._conAcm) r.acm.decir(x.t); else r.tts.say(x.t)
         }
     }
 }

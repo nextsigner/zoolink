@@ -99,9 +99,24 @@ descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin
 El mapa ocupa el 90 % de la pantalla, para que los botones y títulos de TikTok y YouTube no lo tapen. Se cambia en
 `hoja`, en `main.qml`.
 
+## Teclas
+
+| Tecla | Qué hace |
+|---|---|
+| **Ctrl + G** | Graba un video. |
+| **Ctrl + S** | Cambia por dónde sale la voz: automático, cada salida conectada (parlante, Bluetooth, auriculares, USB, HDMI) y, al final, el selector de Android, que es donde suelen aparecer las TV inalámbricas. Dice "Sonido" y el nombre por la salida nueva, y la recuerda. Usa [runik-acm-plugin](https://github.com/nextsigner/runik-acm-plugin), que se descarga la primera vez. El sonido del video grabado no cambia. |
+| **Ctrl + P** | En un escritorio (la TV con Smart Connect, por ejemplo), pone una ventana vertical de 9:16, de todo el alto, a la izquierda. |
+
+Android no deja que una ventana se cambie el tamaño, así que **Ctrl + P** abre otra en ese lugar y cierra la anterior.
+Necesita Runik v1.12.30.1. Con una versión anterior, o si el equipo no tiene ventanas libres, Zoolink usa solo la parte
+izquierda de la ventana, y con **Ctrl + P** vuelve a ocuparla toda.
+
+En un escritorio, **Ctrl + G** graba solo la app, en 1920 de alto, sin pedir permiso para capturar la pantalla. Necesita
+runik-stream-plugin 1.2.0.
+
 ## Otros detalles
 
-La pantalla queda fija en vertical y no se apaga mientras la app está abierta.
+En el celular la pantalla queda fija en vertical. No se apaga mientras la app está abierta.
 
 ## Archivos
 
@@ -110,6 +125,7 @@ La pantalla queda fija en vertical y no se apaga mientras la app está abierta.
 | `main.qml` | Ventana, cálculo y reloj |
 | `Configuracion.qml` | Pantalla de configuración |
 | `Boton.qml`, `Opcion.qml` | Controles |
+| `Sonido.qml` | Elección de la salida del sonido |
 | `js/HusoArgentina.js` | Hora de Argentina en cada época |
 | `Perfil.qml`, `perfiles/` | Lectura del perfil, y los perfiles |
 | `Voz.qml`, `Pushover.qml` | Los dos modos de informar |

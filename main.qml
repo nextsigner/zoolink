@@ -45,8 +45,10 @@ Window {
     property string estado: "Cargando…"
 
     Component.onCompleted: {
-        try { dispositivo.orientacion("vertical") } catch (e) { console.log("Zoolink: esta APK no fija la orientación") }
+        if (!enEscritorio()) try { dispositivo.orientacion("vertical") } catch (e) { console.log("Zoolink: esta APK no fija la orientación") }
         try { dispositivo.pantallaEncendida = true } catch (e) { }
+        sonido.salida = ajustes.salida
+        sonido.restaurar()
         Qt.callLater(cargar)
     }
     Component.onDestruction: {
@@ -63,6 +65,7 @@ Window {
         property int minutos: 4
         property int espera: 2                // segundos entre un cuerpo y otro
         property int orbeMin: 60              // orbe, en minutos de arco
+        property string salida: ""            // por dónde sale la voz (Sonido.qml). Vacío: la que decida Android
         property string avisados: ""          // aspectos ya mandados por Pushover, por carta (JSON)
     }
     Perfil { id: miPerfil }
@@ -178,6 +181,8 @@ Window {
     Voz {
         id: voz
         espera: ajustes.espera
+        acm: sonido.voz
+        porAcm: sonido.salida !== ""
         onEmpieza: function (item) {
             // Adentro del rectángulo va la carta de la que se habla
             if (item.c >= 0 && item.c !== app.centro) app.ponerMapa(item.c)
@@ -189,12 +194,78 @@ Window {
         }
     }
 
+    // --- Salida del sonido (Ctrl+S) ---
+    Sonido {
+        id: sonido
+        onSalidaChanged: ajustes.salida = salida
+        onAviso: function (texto) { app.avisar(texto) }
+        onCambio: function (texto) {
+            app.avisar(texto)
+            if (!app.pausado) voz.intercalar(texto)      // se escucha por la salida nueva
+        }
+    }
+    function cambiarSonido() { if (!grabador.activo) sonido.siguiente() }
+
+    // --- Escritorio (Ctrl+P): ventana vertical, a la izquierda y de todo el alto ---
+    property bool franja: false               // la app ocupa solo la parte izquierda de una ventana apaisada
+    function pantalla() {
+        try { let p = instancias.pantallaActual(); return p && p.h > 0 ? p : null } catch (e) { return null }       // Runik v1.12.30.1
+    }
+    function enEscritorio() {
+        if (Qt.platform.os !== 'android') return true
+        let p = pantalla()
+        return p ? p.escritorio : false
+    }
+    function ventanaVertical() {
+        if (grabador.activo || dialogo.visible) return
+        if (franja) { franja = false; return }           // otra vez: vuelve a ocupar toda la ventana
+        if (Qt.platform.os !== 'android') {
+            visibility = Window.Windowed
+            height = Screen.desktopAvailableHeight
+            width = Math.round(height * 9 / 16)
+            x = Screen.virtualX
+            y = Screen.virtualY
+            return
+        }
+        let p = pantalla(), apaisada = width > height
+        if (!apaisada) { avisar(p && p.escritorio ? "La ventana ya está en vertical." : "Ctrl + P es para cuando Runik está en un escritorio, por ejemplo en la TV."); return }
+        // Una ventana de Android no puede cambiarse el tamaño: se abre otra en su lugar y se cierra esta.
+        // Si esta ya es la segunda, quiere decir que el equipo no respetó el tamaño: se usa solo la parte izquierda.
+        if (p && p.escritorio && instancias.numero === 1) {
+            let carpeta = decodeURIComponent(('' + Qt.resolvedUrl(".")).replace("file://", "")).replace(/\/+$/, "")
+            tCambio.ranura = instancias.abrirEnArea("folder=" + carpeta, p.id, p.x, p.y, Math.round(p.h * 9 / 16), p.h)
+            if (tCambio.ranura > 0) {
+                tVuelta.stop()
+                voz.callar()
+                avisar("Abriendo la ventana vertical…")
+                tCambio.vueltas = 0
+                tCambio.start()
+                return
+            }
+        }
+        franja = true
+    }
+    Timer {
+        id: tCambio
+        property int ranura: 0
+        property int vueltas: 0
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            vueltas++
+            if (vueltas >= 3 && instancias.estaAbierta(ranura)) { stop(); Qt.quit() }
+            else if (vueltas >= 8) { stop(); app.franja = true; app.avisar("No se pudo abrir otra ventana: se usa la parte izquierda de esta."); app.aplicar() }
+        }
+    }
+    Shortcut { sequence: "Ctrl+S"; autoRepeat: false; onActivated: app.cambiarSonido() }
+    Shortcut { sequence: "Ctrl+P"; autoRepeat: false; onActivated: app.ventanaVertical() }
+
     // --- Video (Ctrl+G) ---
     function pedirVideo() {
         if (grabador.activo) { grabador.cancelar(); return }
         if (!carta || config.visible || dialogo.visible) return
         aviso = ""
-        if (width > height) { avisar("Para grabar el video, poné el celular en vertical."); return }
+        if (marco.width > marco.height) { avisar(enEscritorio() ? "Apretá Ctrl + P para poner la ventana en vertical, y después Ctrl + G." : "Para grabar el video, poné el celular en vertical."); return }
         dialogo.abrir(activas(), local(Date.now()))
     }
     // cartas: índices de las que se repasan. f: {a, m, d, h, min} en hora de Argentina, o null para el momento actual
@@ -207,6 +278,10 @@ Window {
             momento = f ? desdeLocal(f) : Date.now()
             ponerMapa(cartas[0])
             let l = local(momento), nombres = cartas.map(function (i) { return F.nombreArchivo(miPerfil.cartas[i].params.n) })
+            // En un escritorio, o si la app no ocupa toda la ventana, se graba solo la app y no la pantalla
+            let solo = franja || enEscritorio() || width > height
+            grabador.ventana = solo ? app : null
+            grabador.parte = Qt.rect(0, 0, marco.width / width, marco.height / height)
             grabador.empezar(Guion.pasos(A, I, revisiones(cartas), l.d + " de " + F.meses[l.m - 1] + " de " + l.a, hora(momento), lugar, ajustes.espera),
                              "Zoolink " + nombres.slice(0, 4).join(" ") + " " + l.a + "-" + A.dd(l.m) + "-" + A.dd(l.d) + " " + A.dd(l.h) + "-" + A.dd(l.min))
         } catch (e) { avisar("No se pudo preparar el video: " + e); aplicar() }
@@ -252,7 +327,7 @@ Window {
     // Se mira el reloj seguido, y no un solo Timer largo, para que al volver
     // a la app después de un rato el mapa se ponga al día enseguida
     Timer {
-        interval: 2000; repeat: true; running: app.carta !== null && !config.visible && !grabador.activo
+        interval: 2000; repeat: true; running: app.carta !== null && !config.visible && !grabador.activo && !tCambio.running
         onTriggered: { let d = Date.now() - app.momento; if (d >= app.cada || d < 0) app.revisar() }
     }
 
@@ -276,6 +351,11 @@ Window {
     }
 
     // --- Pantalla: siempre vertical, aunque la ventana quede apaisada ---
+    Item {
+        id: marco
+        height: parent.height
+        width: app.franja ? Math.min(parent.width, Math.round(parent.height * 9 / 16)) : parent.width
+
     Item {
         id: hoja
         anchors.centerIn: parent
@@ -364,27 +444,13 @@ Window {
         Accessible.name: "Configuración"
         Accessible.onPressAction: config.abrir()
     }
-    component Rotulo: Text {
-        height: hoja.libre
-        anchors.horizontalCenter: parent.horizontalCenter
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        color: 'white'
-        font.pixelSize: hoja.width * 0.05
-        minimumPixelSize: 9
-        fontSizeMode: Text.Fit
-        font.bold: true
-        wrapMode: Text.Wrap
-        Accessible.role: Accessible.StaticText
-        Accessible.name: text
-    }
     Text {
         anchors.centerIn: parent
         width: parent.width * 0.9
         visible: text !== ""
         text: app.estado
         color: 'white'
-        font.pixelSize: Math.min(app.width, app.height) * 0.06
+        font.pixelSize: Math.min(marco.width, marco.height) * 0.06
         font.bold: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
@@ -402,7 +468,7 @@ Window {
     Grabador {
         id: grabador
         anchors.fill: parent
-        fs: Math.min(app.width, app.height * 0.6) * 0.05
+        fs: Math.min(marco.width, marco.height * 0.6) * 0.05
         onMostrar: function (paso) {
             if (paso.c >= 0 && paso.c !== app.centro) app.ponerMapa(paso.c)
             app.resaltar(paso.i, paso.k)
@@ -418,5 +484,21 @@ Window {
         anchors.fill: parent
         perfil: miPerfil
         onGrabar: function (cartas, fecha) { app.grabar(cartas, fecha) }
+    }
+    }
+
+    component Rotulo: Text {
+        height: hoja.libre
+        anchors.horizontalCenter: parent.horizontalCenter
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        color: 'white'
+        font.pixelSize: hoja.width * 0.05
+        minimumPixelSize: 9
+        fontSizeMode: Text.Fit
+        font.bold: true
+        wrapMode: Text.Wrap
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 }

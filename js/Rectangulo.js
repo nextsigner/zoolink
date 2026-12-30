@@ -7,28 +7,14 @@
 
 function norm(g) { g = g % 360; return g < 0 ? g + 360 : g }
 
-// Punto del borde, desde el centro. s: largo recorrido desde la mitad del lado izquierdo, hacia abajo.
-// a, b: mitad del ancho y del alto
-function _borde(s, a, b) {
-    let P = 4 * (a + b)
-    s = s % P; if (s < 0) s += P
-    if (s <= b) return { x: -a, y: s }
-    s -= b
-    if (s <= 2 * a) return { x: -a + s, y: b }
-    s -= 2 * a
-    if (s <= 2 * b) return { x: a, y: b - s }
-    s -= 2 * b
-    if (s <= 2 * a) return { x: a - s, y: -b }
-    s -= 2 * a
-    return { x: -a, y: -b + s }
-}
 // Lleva un punto, por la línea que pasa por el centro, a un rectángulo de mitades a y b
 function _llevar(p, a, b) {
     let t = 1 / Math.max(Math.abs(p.x) / a, Math.abs(p.y) / b)
     return { x: p.x * t, y: p.y * t }
 }
 
-// Rectángulo de puntas redondeadas por donde van los cuerpos, como lista de puntos:
+// Rectángulo de mitades a y b con puntas redondeadas de radio ro, como lista de puntos. Empieza en la mitad del
+// lado izquierdo y va hacia abajo:
 // {x, y, nx, ny (hacia adentro), s (largo recorrido), t (ángulo desde el centro)}
 function _pista(a, b, ro) {
     let L = [], N = 24, D = Math.PI / 180
@@ -56,9 +42,8 @@ function _enPista(L, clave, v) {
     let i = 0, j = L.length - 1
     while (j - i > 1) { let m = (i + j) >> 1; if (L[m][clave] <= v) i = m; else j = m }
     let p = L[i], q = L[j], d = q[clave] - p[clave], f = d > 1e-9 ? (v - p[clave]) / d : 0
-    let r = {}
-    for (let k in p) r[k] = p[k] + (q[k] - p[k]) * f
-    return r
+    return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, nx: p.nx + (q.nx - p.nx) * f, ny: p.ny + (q.ny - p.ny) * f,
+             s: p.s + (q.s - p.s) * f, t: p.t + (q.t - p.t) * f }
 }
 
 // Separa lo que quedaría encimado: e.s es el lugar exacto y e.v donde se dibuja. T: largo total
@@ -96,7 +81,8 @@ function medidas(w, h) {
     let ext = u * 0.06, calle = u * 0.02            // glifos de afuera, y lugar que los separa del borde
     let rc = u * 0.038                              // indicadores de las casas
     let textos = h * 0.1 - w * 0.092                // alto que queda arriba y abajo para los textos
-    return { a: a, b: b, u: u, banda: banda, gl: gl, anillo: banda + gl * 0.95, ext: ext, calle: calle, rc: rc, textos: textos,
+    return { a: a, b: b, ro: b * 2 * 0.15, u: u,       // ro: puntas redondeadas, el 15% de la altura
+             banda: banda, gl: gl, anillo: banda + gl * 0.95, ext: ext, calle: calle, rc: rc, textos: textos,
              ca: w / 2 - rc - 2, cb: h / 2 - textos - rc - 2,     // por dónde van los indicadores: lo más lejos que entra
              mundo: u * 0.112 }
 }
@@ -105,32 +91,40 @@ function medidas(w, h) {
 // Devuelve dónde quedó cada cuerpo, para el toque: [{n: es natal, i, x, y, r}]
 function dibujar(ctx, o) {
     let A = o.A, G = o.G, car = o.cielo, M = medidas(o.w, o.h), pos = []
-    let a = M.a, b = M.b, gl = M.gl, cx = o.w / 2, cy = o.h / 2, P = 4 * (a + b), rc = M.rc
+    let a = M.a, b = M.b, ro = Math.min(M.ro, M.a), gl = M.gl, cx = o.w / 2, cy = o.h / 2, rc = M.rc
     let ori = (o.natal || car).asc, dentro = (o.natal || car).cusp     // el mapa se orienta por la carta de adentro
-    // Punto del borde de una longitud, y el mismo punto más adentro (o más afuera, si es negativo)
-    let en = function (g) { return _borde(norm(g - ori) / 360 * P, a, b) }
+    // El borde, y los rectángulos paralelos: "adentro" es cuánto más adentro (o más afuera, si es negativo)
+    let paralelos = {}
+    let paralelo = function (adentro) {
+        let k = adentro.toFixed(2)
+        return paralelos[k] || (paralelos[k] = _pista(a - adentro, b - adentro, Math.max(1, ro - adentro)))
+    }
+    let borde = paralelo(0), P = borde[borde.length - 1].s
+    // Punto del borde de una longitud, y donde la línea que va del centro a ese punto corta un paralelo o un rectángulo
+    let en = function (g) { return _enPista(borde, 's', norm(g - ori) / 360 * P) }
+    let a_ = function (g, adentro) { let p = adentro ? _enPista(paralelo(adentro), 't', _angulo(en(g))) : en(g); return { x: cx + p.x, y: cy + p.y } }
     let hasta = function (g, ma, mb) { let p = _llevar(en(g), ma, mb); return { x: cx + p.x, y: cy + p.y } }
-    let a_ = function (g, adentro) { return hasta(g, a - adentro, b - adentro) }
+    let contorno = function (adentro) {
+        let L = paralelo(adentro)
+        ctx.beginPath()
+        for (let i = 0; i < L.length; i++) { if (i) ctx.lineTo(cx + L[i].x, cy + L[i].y); else ctx.moveTo(cx + L[i].x, cy + L[i].y) }
+        ctx.closePath()
+    }
     let linea = function (p, q, ancho, color) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineWidth = ancho; ctx.strokeStyle = color; ctx.stroke() }
     let texto = function (t, x, y, n, color) { ctx.font = 'bold ' + Math.max(9, Math.round(n)) + 'px sans-serif'; ctx.fillStyle = color; ctx.fillText(t, x, y) }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
     ctx.fillStyle = 'black'; ctx.fillRect(0, 0, o.w, o.h)
 
     // --- Signos: cada uno pinta su sector entero y después se tapa el interior de negro ---
-    let puntas = [b, b + 2 * a, 3 * b + 2 * a, 3 * b + 4 * a].map(function (s) { return s / P * 360 })
     for (let s = 0; s < 12; s++) {
-        let g0 = norm(s * 30 - ori), p = a_(s * 30, 0), q = a_(s * 30 + 30, 0)
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(p.x, p.y)
-        let E = []
-        for (let k = 0; k < 4; k++) { let d = norm(puntas[k] - g0); if (d > 0 && d < 30) E.push(d) }
-        E.sort(function (x, y) { return x - y })
-        for (let k = 0; k < E.length; k++) { let e = a_(s * 30 + E[k], 0); ctx.lineTo(e.x, e.y) }
-        ctx.lineTo(q.x, q.y); ctx.closePath()
+        ctx.beginPath(); ctx.moveTo(cx, cy)
+        for (let d = 0; d <= 30; d += 0.5) { let p = a_(s * 30 + d, 0); ctx.lineTo(p.x, p.y) }
+        ctx.closePath()
         ctx.fillStyle = A.coloresSignos[s % 4]; ctx.fill()
     }
     for (let s = 0; s < 12; s++) linea({ x: cx, y: cy }, a_(s * 30, 0), 3, 'black')
-    ctx.fillStyle = 'black'; ctx.fillRect(cx - a + M.banda, cy - b + M.banda, 2 * (a - M.banda), 2 * (b - M.banda))
-    ctx.lineWidth = 1.5; ctx.strokeStyle = 'white'; ctx.strokeRect(cx - a + M.banda, cy - b + M.banda, 2 * (a - M.banda), 2 * (b - M.banda))
+    contorno(M.banda); ctx.fillStyle = 'black'; ctx.fill()
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'white'; ctx.stroke()
 
     // --- Grados: marcas cada 1, 5 y 10 ---
     ctx.beginPath()
@@ -165,10 +159,8 @@ function dibujar(ctx, o) {
 
     // --- Borde rojo ---
     // Un filo negro lo separa de los signos de fuego, que son del mismo color
-    ctx.lineJoin = 'miter'; ctx.lineWidth = 3; ctx.strokeStyle = 'black'; ctx.strokeRect(cx - a + 1, cy - b + 1, 2 * a - 2, 2 * b - 2)
-    ctx.lineWidth = 2; ctx.strokeStyle = 'red'
-    ctx.strokeRect(cx - a - 1, cy - b - 1, 2 * a + 2, 2 * b + 2)
-    ctx.lineJoin = 'round'
+    contorno(1); ctx.lineWidth = 3; ctx.strokeStyle = 'black'; ctx.stroke()
+    contorno(-1); ctx.lineWidth = 2; ctx.strokeStyle = 'red'; ctx.stroke()
     let indicador = function (p, r, i) {
         let eje = i % 3 === 0
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2, false)
@@ -216,9 +208,9 @@ function dibujar(ctx, o) {
         }
     }
     let f = M.calle + M.ext / 2
-    cuerpos(car.c, false, o.selT, M.ext, _pista(a + f, b + f, M.ext * 0.8), M.ext * 1.62, 0, -M.calle * 0.5)
-    if (o.natal) cuerpos(o.natal.c, true, o.selN, gl, _pista(a - M.anillo, b - M.anillo, gl * 2.2), gl * 1.16, M.banda, gl * 0.26)
-    if (o.natal) for (let i = 0; i < 12; i++) indicador(hasta(dentro[i], a * 0.285, b * 0.285), M.u * 0.027, i)
+    cuerpos(car.c, false, o.selT, M.ext, _pista(a + f, b + f, ro + f), M.ext * 1.62, 0, -M.calle * 0.5)
+    if (o.natal) cuerpos(o.natal.c, true, o.selN, gl, _pista(a - M.anillo, b - M.anillo, Math.min(a - M.anillo, Math.max(gl * 2.2, ro - M.anillo))), gl * 1.16, M.banda, gl * 0.26)
+    if (o.natal) for (let i = 0; i < 12; i++) { let p = en(dentro[i]); indicador({ x: cx + p.x * 0.285, y: cy + p.y * 0.285 }, M.u * 0.027, i) }
     // Atrás del mundo: en pausa es transparente, y las líneas no tienen que verse
     ctx.beginPath(); ctx.arc(cx, cy, M.mundo / 2, 0, Math.PI * 2, false); ctx.fillStyle = 'black'; ctx.fill()
     return pos

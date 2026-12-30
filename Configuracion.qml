@@ -124,7 +124,7 @@ Rectangle {
                 valor: (r.cfg.orbeMin >= 60 ? (r.cfg.orbeMin / 60) + '°' : r.cfg.orbeMin + "'")
                 onCambiar: function (n) { r.cfg.orbeMin = r.pasar([15, 30, 60, 120, 180, 300], r.cfg.orbeMin, n) }
             }
-            Txt { width: parent.width; text: 'Ctrl + G, desde el mapa: graba un video. Antes pregunta la fecha y los mapas'; font.pixelSize: r.fs * 0.85 }
+            Txt { width: parent.width; text: 'Teclas, desde el mapa:\nCtrl + G: grabar un video.\nCtrl + S: cambiar por dónde sale la voz.\nCtrl + P: en un escritorio, ventana vertical a la izquierda.'; font.pixelSize: r.fs * 0.85 }
         }
     }
 }

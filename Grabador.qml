@@ -9,6 +9,8 @@ Item {
     property real fs: 20
     property bool activo: false              // desde Ctrl+G hasta que el archivo queda guardado
     property bool filmando: false            // ya se ve como en el video, sin carteles
+    property var ventana: null               // si no es null, se graba solo esa ventana, sin capturar la pantalla
+    property rect parte: Qt.rect(0, 0, 1, 1) // y qué parte de ella, de 0 a 1
     property var pasos: []
     property string nombre: ""               // del archivo
     property var paso: null                  // el que se ve
@@ -67,6 +69,10 @@ Item {
         return true
     }
     function prepararVoz() {
+        if (ventana && typeof plugin.iniciarVentana !== "function") {
+            terminar("", "Para grabar en el escritorio hace falta runik-stream-plugin 1.2.0. Abrí demo-stream en Runik con Actualizar, cerrá Runik del todo y volvé a abrirlo.")
+            return
+        }
         cartel = "Preparando la voz…"
         plugin.velocidad = -0.1
         plugin.prepararVoz(Guion.textos(pasos))
@@ -78,12 +84,20 @@ Item {
             esperar: function (ms) { tiempo.interval = ms; tiempo.restart() },
             terminar: function () { g.plugin.detener() }
         })
+        plugin.cuadros = 30
+        plugin.kbps = 9000
+        if (ventana) {
+            // La forma del video es la de la app, en 1920 de alto
+            cartel = ""
+            plugin.alto = 1920
+            plugin.ancho = Math.max(160, Math.round(1920 * width / height / 16) * 16)
+            if (!plugin.iniciarVentana(nombre, ventana, parte.x, parte.y, parte.width, parte.height)) terminar("", plugin.error)
+            return
+        }
         cartel = "Aceptá el cartel de Android para grabar la pantalla."
         // El video tiene la forma de la pantalla
         plugin.ancho = 1080
         plugin.alto = Math.min(2560, Math.round(1080 * Math.max(Screen.width, Screen.height) / Math.min(Screen.width, Screen.height) / 16) * 16)
-        plugin.cuadros = 30
-        plugin.kbps = 9000
         if (!plugin.iniciar(nombre)) terminar("", plugin.error)
     }
     Timer { id: tiempo; onTriggered: if (g.guion) g.guion.pasoTiempo() }
@@ -113,7 +127,7 @@ Item {
         target: Qt.application
         function onStateChanged() {
             // Si se pasa a otra aplicación, el video mostraría otra cosa
-            if (g.filmando && Qt.application.state === Qt.ApplicationSuspended) g.cancelar()
+            if (g.filmando && !g.ventana && Qt.application.state === Qt.ApplicationSuspended) g.cancelar()
         }
     }
 
