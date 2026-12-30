@@ -29,66 +29,6 @@ Rectangle {
         Accessible.role: Accessible.StaticText
         Accessible.name: text
     }
-    component Boton: Rectangle {
-        id: b
-        property string texto: ""
-        property string dice: texto
-        signal tocado()
-        width: r.fs * 2.6
-        height: r.fs * 2.6
-        radius: r.fs * 0.3
-        color: zona.pressed ? 'white' : 'black'
-        border.color: 'white'
-        border.width: 2
-        Text { anchors.centerIn: parent; text: b.texto; color: zona.pressed ? 'black' : 'white'; font.pixelSize: r.fs * 1.2; font.bold: true; Accessible.ignored: true }
-        MouseArea { id: zona; anchors.fill: parent; onClicked: b.tocado() }
-        Accessible.role: Accessible.Button
-        Accessible.name: dice
-        Accessible.onPressAction: b.tocado()
-    }
-    // Renglón con SÍ o NO
-    component Opcion: Rectangle {
-        id: o
-        property string texto: ""
-        property string detalle: ""
-        property bool si: false
-        signal tocada()
-        width: parent ? parent.width : 100
-        height: Math.max(col.implicitHeight, caja.height) + r.fs
-        radius: r.fs * 0.3
-        color: 'black'
-        border.color: 'white'
-        border.width: 2
-        Column {
-            id: col
-            anchors.left: parent.left
-            anchors.right: caja.left
-            anchors.margins: r.fs * 0.6
-            anchors.verticalCenter: parent.verticalCenter
-            Txt { width: parent.width; text: o.texto; Accessible.ignored: true }
-            Txt { width: parent.width; visible: text !== ""; text: o.detalle; font.pixelSize: r.fs * 0.75; Accessible.ignored: true }
-        }
-        Rectangle {
-            id: caja
-            anchors.right: parent.right
-            anchors.rightMargin: r.fs * 0.5
-            anchors.verticalCenter: parent.verticalCenter
-            width: r.fs * 3
-            height: r.fs * 2
-            radius: r.fs * 0.3
-            color: o.si ? 'white' : 'black'
-            border.color: 'white'
-            border.width: 2
-            Text { anchors.centerIn: parent; text: o.si ? 'SÍ' : 'NO'; color: o.si ? 'black' : 'white'; font.pixelSize: r.fs; font.bold: true; Accessible.ignored: true }
-        }
-        MouseArea { anchors.fill: parent; onClicked: o.tocada() }
-        Accessible.role: Accessible.CheckBox
-        Accessible.name: texto + (detalle !== "" ? ". " + detalle : "")
-        Accessible.checkable: true
-        Accessible.checked: si
-        Accessible.onToggleAction: o.tocada()
-        Accessible.onPressAction: o.tocada()
-    }
     // Renglón con un valor que sube y baja
     component Valor: Rectangle {
         id: v
@@ -102,9 +42,9 @@ Rectangle {
         border.color: 'white'
         border.width: 2
         Txt { id: tv; x: r.fs * 0.6; y: r.fs * 0.5; width: parent.width - r.fs * 1.2; text: v.texto }
-        Boton { texto: '−'; dice: 'Menos, ' + v.texto; anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: r.fs * 0.5; onTocado: v.cambiar(-1) }
+        Boton { fs: r.fs; texto: '−'; dice: 'Menos, ' + v.texto; anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: r.fs * 0.5; onTocado: v.cambiar(-1) }
         Txt { text: v.valor; font.pixelSize: r.fs * 1.2; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: r.fs * 1.1 }
-        Boton { texto: '+'; dice: 'Más, ' + v.texto; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: r.fs * 0.5; onTocado: v.cambiar(1) }
+        Boton { fs: r.fs; texto: '+'; dice: 'Más, ' + v.texto; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: r.fs * 0.5; onTocado: v.cambiar(1) }
     }
 
     Item {
@@ -112,7 +52,7 @@ Rectangle {
         width: parent.width
         height: r.fs * 5
         Txt { text: 'Configuración'; font.pixelSize: r.fs * 1.3; anchors.left: parent.left; anchors.leftMargin: r.fs; anchors.bottom: parent.bottom; anchors.bottomMargin: r.fs }
-        Boton { texto: '✕'; dice: 'Cerrar la configuración'; anchors.right: parent.right; anchors.rightMargin: r.fs; anchors.bottom: parent.bottom; anchors.bottomMargin: r.fs * 0.5; onTocado: r.cerrar() }
+        Boton { fs: r.fs; texto: '✕'; dice: 'Cerrar la configuración'; anchors.right: parent.right; anchors.rightMargin: r.fs; anchors.bottom: parent.bottom; anchors.bottomMargin: r.fs * 0.5; onTocado: r.cerrar() }
     }
     Flickable {
         id: fl
@@ -133,6 +73,7 @@ Rectangle {
             Repeater {
                 model: r.perfil ? r.perfil.cartas : []
                 delegate: Opcion {
+                    fs: r.fs
                     required property int index
                     required property var modelData
                     texto: modelData.params.n
@@ -147,19 +88,27 @@ Rectangle {
             Txt { width: parent.width; text: 'Avisos' }
             Txt { width: parent.width; visible: r.sinVoz; text: 'Esta APK de Runik no tiene voz: hay que instalar la última.'; color: '#FBE103' }
             Opcion {
+                fs: r.fs
                 texto: 'Vigilia'
                 detalle: 'La voz dice sin parar las posiciones de todos los cuerpos, haya o no algo que informar'
                 si: r.cfg.vigilia
                 onTocada: r.cfg.vigilia = !r.cfg.vigilia
             }
             Opcion {
+                fs: r.fs
                 texto: 'Informe por Pushover'
                 detalle: 'Llega al celular de Ricardo Martín cuando aparece un aspecto nuevo'
                 si: r.cfg.pushover
                 onTocada: r.cfg.pushover = !r.cfg.pushover
             }
+            Valor {
+                texto: 'Espera entre la descripción de un cuerpo y otro'
+                valor: r.cfg.espera + (r.cfg.espera === 1 ? ' segundo' : ' segundos')
+                onCambiar: function (n) { r.cfg.espera = r.pasar([0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30], r.cfg.espera, n) }
+            }
             Txt { width: parent.width; text: 'Mapa' }
             Opcion {
+                fs: r.fs
                 texto: 'Usar el lugar de la carta'
                 detalle: 'El mapa se calcula en las coordenadas de la carta que se está revisando. Si no, en Buenos Aires'
                 si: r.cfg.lugarDeCarta
@@ -175,7 +124,7 @@ Rectangle {
                 valor: (r.cfg.orbeMin >= 60 ? (r.cfg.orbeMin / 60) + '°' : r.cfg.orbeMin + "'")
                 onCambiar: function (n) { r.cfg.orbeMin = r.pasar([15, 30, 60, 120, 180, 300], r.cfg.orbeMin, n) }
             }
-            Txt { width: parent.width; text: 'Ctrl + G, desde el mapa: graba un video con el repaso de los mapas activados'; font.pixelSize: r.fs * 0.85 }
+            Txt { width: parent.width; text: 'Ctrl + G, desde el mapa: graba un video. Antes pregunta la fecha y los mapas'; font.pixelSize: r.fs * 0.85 }
         }
     }
 }

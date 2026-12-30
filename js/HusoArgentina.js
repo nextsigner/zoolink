@@ -1,0 +1,4 @@
+.pragma library
+// Hora de Argentina en cada época, con los horarios de verano (de la base IANA; formato de zoolv6, para F.cargarHusos)
+var zona = 'America/Argentina/Buenos_Aires'
+var datos = '{"zonas":{"America/Argentina/Buenos_Aires":0},"t":["-6i -njddj,-75 7zfsn,-6o 3bbjk,-50 3qec,-6o 62xo,-50 49ac,-6o 7k9o,-50 3pac,-6o 7k9o,-50 3pac,-6o 7k9o,-50 3pac,-6o 7k9o,-50 3qec,-6o 7k9o,-50 3pac,-6o 7k9o,-50 3pac,-6o 7k9o,-50 3pac,-6o 7k9o,-50 3qec,-6o 3rlo,-50 arqc,-6o 3rlo,-50 k7qc,-6o 2bdo,-50 qsec,-6o 6lto,-50 5bmuc,-6o 2bdo,-50 2dic,-6o 71do,-50 486c,-6o 71do,-50 486c,-6o 71do,-50 57qc,-6o 5m9o,-50 5tyc,-6o 5m9o,-50 5m6c,-6o 5m9o,-50 1chic,-3c 30uc,-50 4kg1o,-3c 2wec,-50 6wxo,-3c 4bic,-50 74po,-3c 43qc,-50 74po,-3c 43qc,-50 74po,-3c 4bic,-50 4n09o,-3c 2dic,-50 6p5o,-3c 4jac,-50"],"lugares":[]}'

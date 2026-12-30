@@ -11,6 +11,8 @@ Item {
     property var actual: null             // lo que está diciendo
     readonly property bool hablando: actual !== null || cola.length > 0
     property bool pausada: false          // la lista queda guardada, y al seguir repite lo que se cortó
+    property real espera: 0               // segundos de silencio entre un texto y otro
+    property real _fin: 0                 // cuándo terminó de decir el actual, o 0
     property bool _empezo: false
     property real _desde: 0
     signal empieza(var item)
@@ -26,11 +28,13 @@ Item {
     Component.onDestruction: if (tts) tts.stop()
 
     function decir(lista) { callar(); if (tts) cola = lista.slice() }
-    function callar() { cola = []; actual = null; if (tts && tts.state === 1) tts.stop() }
+    function callar() { cola = []; actual = null; _fin = 0; if (tts && tts.state === 1) tts.stop() }
 
     function pausar() {
         pausada = true
-        if (actual) { cola = [actual].concat(cola); actual = null }
+        if (actual && !_fin) cola = [actual].concat(cola)
+        actual = null
+        _fin = 0
         if (tts && tts.state === 1) tts.stop()
     }
     function seguir() { pausada = false }
@@ -42,11 +46,17 @@ Item {
         interval: 250; repeat: true; running: r.hablando && !r.pausada && r.tts !== null
         onTriggered: {
             let e = r.tts.state, pasaron = Date.now() - r._desde
-            if (r.actual) {
+            if (r.actual && !r._fin) {
                 if (e === 1) r._empezo = true
                 if ((e === 1 || e === 4) && pasaron < 45000) return
                 if (!r._empezo && pasaron < 4000) return
+                r._fin = Date.now()
+            }
+            if (r.actual) {
+                // Durante la espera sigue marcado el cuerpo del que se habló
+                if (r.cola.length && Date.now() - r._fin < r.espera * 1000) return
                 r.actual = null
+                r._fin = 0
                 if (!r.cola.length) { r.termino(); return }
             }
             if (e === 1 && pasaron < 45000) return

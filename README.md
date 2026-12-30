@@ -65,21 +65,32 @@ El botón de arriba a la derecha abre la configuración:
   celular de Ricardo Martín.
 - **Usar el lugar de la carta**: el mapa se calcula en las coordenadas de la carta que se está revisando, en vez
   de Buenos Aires. Con varias cartas, cambia al pasar de una a otra.
+- **Espera entre la descripción de un cuerpo y otro**: de 0 a 30 segundos. Al empezar son 2. Vale también para los videos.
 - **Revisar cada**: de 1 minuto a 2 horas.
 - **Orbe**: de 15' a 5°. Al empezar es 1°.
 
 ## Grabar un video
 
-**Ctrl + G**, con el celular en vertical, graba un video en `Descargas/Zoolink <fecha y hora>.mp4`, como la
-aplicación [judo](https://github.com/nextsigner/judo):
+**Ctrl + G**, con el celular en vertical, abre un cuadro para elegir:
+
+- **El momento de los tránsitos**: el actual, o una fecha y una hora de Argentina (se tiene en cuenta el horario de
+  verano de cada época). Años 1200 a 2399.
+- **Los mapas del perfil** que se repasan. Aparecen marcados los que están activados en la configuración.
+
+Con **GRABAR** (o Enter) graba un video en `Descargas/Zoolink <cartas> <fecha y hora>.mp4`:
 
 1. Android pide permiso para grabar la pantalla. Si deja elegir, hay que compartir la pantalla completa.
 2. "Ricardo Martín Pizarro presenta", y una placa con la fecha y las cartas que se van a ver.
-3. Cada carta activa en la configuración, con todos sus aspectos. Los dos cuerpos de cada aspecto se marcan en amarillo.
-4. El cierre: "Creado en Runik. Una aplicación desarrollada por Ricardo Martín Pizarro. Buenos Aires Argentina 2027".
+3. Cada carta con todos sus aspectos. Los dos cuerpos de cada aspecto se marcan en amarillo, y entre uno y otro se
+   espera lo que diga la configuración.
+4. El cierre, de 20 segundos: "Creado por el Astrólogo Ricardo Martín Pizarro" y cómo pedir un video. El texto está en
+   `CIERRE`, `CIERRE_VOZ` y `CIERRE_MS`, en `js/Guion.js`.
 
 La voz también dice todas las placas. Con **Ctrl + G**, **Escape** o Atrás se cancela sin guardar. La primera vez
 descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin). Conviene activar *No molestar*.
+
+El mapa ocupa el 90 % de la pantalla, para que los botones y títulos de TikTok y YouTube no lo tapen. Se cambia en
+`hoja`, en `main.qml`.
 
 ## Otros detalles
 
@@ -91,9 +102,11 @@ La pantalla queda fija en vertical y no se apaga mientras la app está abierta.
 |---|---|
 | `main.qml` | Ventana, cálculo y reloj |
 | `Configuracion.qml` | Pantalla de configuración |
+| `Boton.qml`, `Opcion.qml` | Controles |
+| `js/HusoArgentina.js` | Hora de Argentina en cada época |
 | `Perfil.qml`, `perfiles/` | Lectura del perfil, y los perfiles |
 | `Voz.qml`, `Pushover.qml` | Los dos modos de informar |
-| `Grabador.qml`, `js/Guion.js` | El video. El guion se prueba con `node pruebas/guion.js` |
+| `DialogoVideo.qml`, `Grabador.qml`, `js/Guion.js` | El video. El guion se prueba con `node pruebas/guion.js` |
 | `js/Informe.js` | Búsqueda de aspectos y textos. Se prueba con `node pruebas/informe.js` |
 | `js/Rectangulo.js` | El dibujo del rectángulo zodiacal |
 | `js/Astro.js`, `js/Glifos.js`, `js/Fechas.js` | Copias de zoolv6 |

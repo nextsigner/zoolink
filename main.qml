@@ -6,6 +6,7 @@ import "js/Rectangulo.js" as R
 import "js/Fechas.js" as F
 import "js/Informe.js" as I
 import "js/Guion.js" as Guion
+import "js/HusoArgentina.js" as Huso
 
 // Zoolink para Runik (Qt 6): el mapa del cielo de este momento en Buenos Aires, en un
 // rectángulo zodiacal pensado para la pantalla vertical. En cada revisión (cada 4 minutos, o lo
@@ -23,7 +24,6 @@ Window {
 
     // Lugar del mapa si no se usa el de la carta. La hora que se muestra es siempre la de Argentina
     readonly property var casaCentral: ({ c: "Buenos Aires, Argentina", lat: -34.6037, lon: -58.3816, alt: 25 })
-    readonly property int gmt: -3
     readonly property string hsys: 'T'        // casas topocéntricas, como en zoolv6
     readonly property int cada: Math.max(1, ajustes.minutos) * 60000
 
@@ -60,6 +60,7 @@ Window {
         property bool pushover: false
         property bool lugarDeCarta: false
         property int minutos: 4
+        property int espera: 2                // segundos entre un cuerpo y otro
         property int orbeMin: 60              // orbe, en minutos de arco
         property string avisados: ""          // aspectos ya mandados por Pushover, por carta (JSON)
     }
@@ -67,7 +68,7 @@ Window {
     Pushover { id: avisador }
 
     // Volver de Android: primero cierra la configuración
-    onClosing: function (close) { if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
+    onClosing: function (close) { if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (dialogo.visible) { close.accepted = false; dialogo.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
 
     // --- Cálculo ---
     CargadorSwe {
@@ -147,11 +148,11 @@ Window {
         let l = lugarPara(i)
         return I.buscar(A, l === lugarPara(centro) ? carta : hacerCarta(momento, l, hsys), natales[i], ajustes.orbeMin / 60)
     }
-    function revisiones() { return activas().map(function (i) { return { c: i, nombre: miPerfil.cartas[i].params.n, aspectos: app.aspectosDe(i) } }) }
+    function revisiones(cartas) { return cartas.map(function (i) { return { c: i, nombre: miPerfil.cartas[i].params.n, aspectos: app.aspectosDe(i) } }) }
     function informar() {
         pendiente = false
         if (!carta || grabador.activo) return
-        voz.decir(I.relato(A, revisiones(), ajustes.vigilia ? carta : null))
+        voz.decir(I.relato(A, revisiones(activas()), ajustes.vigilia ? carta : null))
     }
     function resaltar(t, n) { hablaT = t; hablaN = n; lienzo.requestPaint() }
     // El mundo es el botón de play y pausa
@@ -169,6 +170,7 @@ Window {
     }
     Voz {
         id: voz
+        espera: ajustes.espera
         onEmpieza: function (item) {
             // Adentro del rectángulo va la carta de la que se habla
             if (item.c >= 0 && item.c !== app.centro) app.ponerMapa(item.c)
@@ -181,29 +183,34 @@ Window {
     }
 
     // --- Video (Ctrl+G) ---
-    function grabar() {
+    function pedirVideo() {
         if (grabador.activo) { grabador.cancelar(); return }
-        if (!carta || config.visible) return
+        if (!carta || config.visible || dialogo.visible) return
         aviso = ""
-        if (width > height) { avisar("Para grabar el video, poné el celular en vertical.", true); return }
-        if (!activas().length) { avisar("No hay ningún mapa activado para grabar.", true); return }
-        tVuelta.stop()
-        voz.callar()
-        sel = -1
-        resaltar(-1, -1)
-        momento = Date.now()
-        ponerMapa(activas()[0])
-        let f = F.local(momento, gmt)
-        grabador.empezar(Guion.pasos(A, I, revisiones(), f.d + " de " + F.meses[f.m - 1] + " de " + f.a, hora(momento), lugar),
-                         "Zoolink " + f.a + "-" + A.dd(f.m) + "-" + A.dd(f.d) + " " + A.dd(f.h) + "-" + A.dd(f.min))
+        if (width > height) { avisar("Para grabar el video, poné el celular en vertical."); return }
+        dialogo.abrir(activas(), local(Date.now()))
     }
-    function avisar(texto, malo) {
+    // cartas: índices de las que se repasan. f: {a, m, d, h, min} en hora de Argentina, o null para el momento actual
+    function grabar(cartas, f) {
+        try {
+            tVuelta.stop()
+            voz.callar()
+            sel = -1
+            resaltar(-1, -1)
+            momento = f ? desdeLocal(f) : Date.now()
+            ponerMapa(cartas[0])
+            let l = local(momento), nombres = cartas.map(function (i) { return F.nombreArchivo(miPerfil.cartas[i].params.n) })
+            grabador.empezar(Guion.pasos(A, I, revisiones(cartas), l.d + " de " + F.meses[l.m - 1] + " de " + l.a, hora(momento), lugar, ajustes.espera),
+                             "Zoolink " + nombres.slice(0, 4).join(" ") + " " + l.a + "-" + A.dd(l.m) + "-" + A.dd(l.d) + " " + A.dd(l.h) + "-" + A.dd(l.min))
+        } catch (e) { avisar("No se pudo preparar el video: " + e); aplicar() }
+    }
+    function avisar(texto) {
         aviso = texto
         tAviso.restart()
         if (typeof accesibilidad !== "undefined") accesibilidad.anunciar(texto)
     }
     Timer { id: tAviso; interval: 12000; onTriggered: app.aviso = "" }
-    Shortcut { sequence: "Ctrl+G"; autoRepeat: false; onActivated: app.grabar() }
+    Shortcut { sequence: "Ctrl+G"; autoRepeat: false; onActivated: app.pedirVideo() }
     Shortcut { sequence: "Esc"; enabled: grabador.activo; onActivated: grabador.cancelar() }
     Timer { id: tVuelta; interval: 3000; onTriggered: app.informar() }
 
@@ -242,8 +249,12 @@ Window {
         onTriggered: { let d = Date.now() - app.momento; if (d >= app.cada || d < 0) app.revisar() }
     }
 
-    function hora(ms) { let f = new Date(ms + gmt * 3600000); return A.dd(f.getUTCHours()) + ":" + A.dd(f.getUTCMinutes()) }
-    function fecha(ms) { let f = new Date(ms + gmt * 3600000); return f.getUTCDate() + "/" + (f.getUTCMonth() + 1) + "/" + f.getUTCFullYear() }
+    // Hora de Argentina de un momento, con el huso que regía en esa época
+    function gmtEn(f) { if (!F.hayHusos()) F.cargarHusos(Huso.datos); return F.gmtHistorico(Huso.zona, f.a, f.m, f.d, f.h, f.min) }
+    function local(ms) { return F.local(ms, gmtEn(F.local(ms, -3))) }
+    function desdeLocal(f) { return F.utc(f.a, f.m, f.d, f.h, f.min) - gmtEn(f) * 3600000 }
+    function hora(ms) { return F.horaTexto(local(ms)) }
+    function fecha(ms) { return F.fechaCorta(local(ms)) }
     function detalle(i) {
         let b = (selNatal ? natales[centro] : carta).c[i]
         return A.cuerpos[i] + (selNatal ? " natal de " + miPerfil.cartas[centro].params.n : " en tránsito") + "\n" + A.posTexto(b.g) + ", casa " + b.h + (selNatal ? " natal" : "") + (b.r ? ", retrógrado" : "")
@@ -260,8 +271,9 @@ Window {
     Item {
         id: hoja
         anchors.centerIn: parent
-        height: parent.height
-        width: Math.min(parent.width, parent.height * 0.75)
+        // El 90% de la pantalla: en TikTok y YouTube los bordes los tapan los botones y los títulos
+        height: parent.height * 0.9
+        width: Math.min(parent.width, parent.height * 0.75) * 0.9
         readonly property real libre: R.medidas(width, height).textos    // alto que queda para los textos
 
         Canvas {
@@ -329,7 +341,7 @@ Window {
         width: Math.max(28, Math.min(hoja.width * 0.1, hoja.libre * 0.85))
         height: width
         x: hoja.x + hoja.width * 0.97 - width
-        y: Math.max(0, hoja.libre - height)
+        y: hoja.y + Math.max(0, hoja.libre - height)
         radius: width * 0.15
         color: zConfig.pressed ? 'white' : 'black'
         border.color: 'white'
@@ -389,8 +401,14 @@ Window {
         }
         onTermino: function (texto, malo) {
             app.resaltar(-1, -1)
-            app.avisar(texto, malo)
+            app.avisar(texto)
             app.aplicar()
         }
+    }
+    DialogoVideo {
+        id: dialogo
+        anchors.fill: parent
+        perfil: miPerfil
+        onGrabar: function (cartas, fecha) { app.grabar(cartas, fecha) }
     }
 }

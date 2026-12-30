@@ -1,7 +1,7 @@
 import QtQuick
 import "js/Guion.js" as Guion
 
-// Ctrl+G: graba en Descargas un video con el repaso de las cartas activas, como en la aplicación Judo.
+// Ctrl+G: graba en Descargas un video con el repaso de las cartas activas, como en la aplicación Judo. Antes, DialogoVideo.qml.
 // El orden está en js/Guion.js; la pantalla y la voz las graba runik-stream-plugin.
 // Tapa todo mientras trabaja: así ningún toque cambia lo que se está grabando.
 Item {
@@ -154,7 +154,7 @@ Item {
         }
         Letra {
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: g.fs * 3
+            anchors.bottomMargin: parent.height * 0.14        // más abajo lo tapan TikTok y YouTube
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width * 0.88
             text: fondo.datos ? fondo.datos.pie : ""
