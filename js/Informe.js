@@ -1,8 +1,10 @@
 .pragma library
 // Qué se informa: aspectos de los cuerpos en tránsito a las cartas del perfil, y sus textos.
 
-// Solo estos cuatro. a: grados
-var aspectos = [{ n: 'conjunción', a: 0 }, { n: 'oposición', a: 180 }, { n: 'trígono', a: 120 }, { n: 'cuadratura', a: 90 }]
+// Solo estos cuatro. a: grados. z: su lugar en A.aspectos, que tiene los colores de zoolv6
+var aspectos = [{ n: 'conjunción', a: 0, z: 3 }, { n: 'oposición', a: 180, z: 0 }, { n: 'trígono', a: 120, z: 2 }, { n: 'cuadratura', a: 90, z: 1 }]
+// Color de un aspecto, o '' si a es -1
+function color(A, a) { return a >= 0 ? A.aspectos[aspectos[a].z].c : '' }
 
 // Los nodos están siempre enfrentados, así que casi todo lo que forma uno lo forma también el otro.
 // Cada cosa se cuenta una vez: 10 es el Nodo Sur y 11 el Norte.
@@ -44,7 +46,8 @@ function posicion(A, i, b, h) {
     return A.cuerpos[i] + ': ' + _plural(p.gr, 'grado') + ' ' + _plural(p.mi, 'minuto') + ' de ' + A.signos[p.s] + ', casa ' + h + (b.r ? ', retrógrado' : '')
 }
 
-// Lo que se va a decir: [{t: texto, c: carta (-1 ninguna), i: cuerpo en tránsito y k: cuerpo natal a resaltar (-1 ninguno)}]
+// Lo que se va a decir: [{t: texto, c: carta (-1 ninguna), i: cuerpo en tránsito y k: cuerpo natal a resaltar (-1 ninguno),
+// a: aspecto entre los dos, para trazarlo}]. En lo que no es un aspecto, a no está
 // revisiones: [{c, nombre, aspectos}]. cielo: se dicen también todas las posiciones (vigilia),
 // en las casas natales de base: {c, nombre, cusp}, o en las del momento si no hay
 function relato(A, revisiones, cielo, base) {
@@ -53,7 +56,7 @@ function relato(A, revisiones, cielo, base) {
         let v = revisiones[r], n = v.aspectos.length
         if (!n) continue
         L.push({ t: 'Carta de ' + v.nombre + ': ' + _plural(n, 'aspecto'), c: v.c, i: -1, k: -1 })
-        for (let k = 0; k < n; k++) L.push({ t: texto(A, v.aspectos[k]), c: v.c, i: v.aspectos[k].i, k: v.aspectos[k].k })
+        for (let k = 0; k < n; k++) L.push({ t: texto(A, v.aspectos[k]), c: v.c, i: v.aspectos[k].i, k: v.aspectos[k].k, a: v.aspectos[k].a })
     }
     if (cielo) {
         let c = base ? base.c : -1

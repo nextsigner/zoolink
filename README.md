@@ -27,6 +27,8 @@ cálculos con Swiss Ephemeris.
   lado izquierdo y los signos giran al revés de las agujas del reloj, igual que en zoolv6.
 - **Casas del momento**: las líneas de afuera, que terminan en un número. Se calculan en el lugar actual de la persona.
 - Cada número es el de la casa que empieza en esa línea. Los blancos llenos son los ángulos: 1, 4, 7 y 10.
+- Cuando la voz dice un **aspecto**, se traza en el mapa: una línea une el grado del cuerpo en tránsito con el del natal,
+  y los dos glifos quedan en amarillo. Conjunción azul, oposición roja, trígono verde y cuadratura naranja, como en zoolv6.
 - Al **tocar un cuerpo**, abajo aparece su posición completa y su casa.
 - Al **tocar el mundo**, los relatos se ponen en pausa (el mundo se ve a media luz) o siguen. Al seguir se repite la
   frase que se cortó. En pausa el mapa se sigue actualizando y Pushover sigue avisando.
@@ -88,7 +90,7 @@ Con **GRABAR** (o Enter) graba un video en `Descargas/Zoolink <cartas> <fecha y 
 
 1. Android pide permiso para grabar la pantalla. Si deja elegir, hay que compartir la pantalla completa.
 2. "Ricardo Martín Pizarro presenta", y una placa con la fecha y las cartas que se van a ver.
-3. Cada carta con todos sus aspectos. Los dos cuerpos de cada aspecto se marcan en amarillo, y entre uno y otro se
+3. Cada carta con todos sus aspectos. Cada aspecto se traza en el mapa mientras se lo nombra, y entre uno y otro se
    espera lo que diga la configuración.
 4. El cierre, de 20 segundos: "Creado por el Astrólogo Ricardo Martín Pizarro" y cómo pedir un video. El texto está en
    `CIERRE`, `CIERRE_VOZ` y `CIERRE_MS`, en `js/Guion.js`.

@@ -15,6 +15,8 @@ assert.strictEqual(ver({ 10: 5, 11: 185 }, { 0: 95 }), 'Nodo Norte por la casa 7
 assert.strictEqual(I.relato(A, [{ c: 0, nombre: 'X', aspectos: [] }], null).length, 0)
 assert.strictEqual(I.relato(A, [], carta({ 1: 184.72 })).map(x => x.t).join('|'), 'Posiciones de los cuerpos|Luna: 4 grados 43 minutos de Libra, casa 1')
 assert.strictEqual(I.relato(A, [], carta({ 1: 184.72 }), { c: 0, nombre: 'X', cusp }).map(x => x.t).join('|'), 'Posiciones de los cuerpos, en las casas natales de X|Luna: 4 grados 43 minutos de Libra, casa 7')
+assert.strictEqual([0, 1, 2, 3].map(a => I.color(A, a)).join(), ['Conjunción', 'Oposición', 'Trígono', 'Cuadratura'].map(n => A.aspectos.find(x => x.n === n).c).join())
+assert.strictEqual(I.color(A, -1), '')
 const L = I.buscar(A, carta({ 1: 10, 2: 10 }), carta({ 6: 10 }), 1)
 assert.strictEqual(I.mensaje(A, L, L.map(I.clave)), '')
 assert(I.mensaje(A, L, [I.clave(L[0])]).startsWith('NUEVOS:\nMercurio'))

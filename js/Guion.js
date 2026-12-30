@@ -12,7 +12,7 @@ function _lista(L) { return L.length < 2 ? L.join('') : L.slice(0, -1).join(', '
 
 // I: Informe.js. revisiones: [{c, nombre, aspectos}]. fecha: "30 de diciembre de 2026". hora: "10:05". lugar: el del mapa
 // espera: segundos de silencio después de cada descripción
-// Cada paso: {voz: lo que dice, ms: lo que dura como mínimo, pausa: silencio después (ms), placa: {renglones, pie} o null, c: carta, i: tránsito, k: natal}
+// Cada paso: {voz: lo que dice, ms: lo que dura como mínimo, pausa: silencio después (ms), placa: {renglones, pie} o null, c: carta, i: tránsito, k: natal, a: aspecto que se traza, si hay}
 function pasos(A, I, revisiones, fecha, hora, lugar, espera) {
     let nombres = _lista(revisiones.map(function (v) { return v.nombre })), cartas = revisiones.length === 1 ? 'la carta natal de ' : 'las cartas natales de '
     let L = [
@@ -26,7 +26,7 @@ function pasos(A, I, revisiones, fecha, hora, lugar, espera) {
         let v = revisiones[r], n = v.aspectos.length
         L.push({ voz: '', ms: 1500, placa: null, c: v.c, i: -1, k: -1 })
         L.push({ voz: 'Carta de ' + v.nombre + ': ' + (n ? I._plural(n, 'aspecto') : 'no hay aspectos para informar') + '.', ms: 2500, pausa: espera * 1000, placa: null, c: v.c, i: -1, k: -1 })
-        for (let q = 0; q < n; q++) L.push({ voz: I.texto(A, v.aspectos[q]) + '.', ms: 3000, pausa: espera * 1000, placa: null, c: v.c, i: v.aspectos[q].i, k: v.aspectos[q].k })
+        for (let q = 0; q < n; q++) L.push({ voz: I.texto(A, v.aspectos[q]) + '.', ms: 3000, pausa: espera * 1000, placa: null, c: v.c, i: v.aspectos[q].i, k: v.aspectos[q].k, a: v.aspectos[q].a })
         L.push({ voz: '', ms: 2000, placa: null, c: v.c, i: -1, k: -1 })
     }
     L.push({ voz: CIERRE_VOZ, ms: CIERRE_MS, placa: CIERRE, c: -1, i: -1, k: -1 })

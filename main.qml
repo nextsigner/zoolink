@@ -34,6 +34,8 @@ Window {
     property bool pendiente: false            // hubo una revisión mientras la voz decía la anterior
     property int hablaT: -1                   // de qué habla la voz: cuerpo en tránsito
     property int hablaN: -1                   // y cuerpo natal
+    property int hablaA: -1                   // aspecto entre los dos (Informe.js), que se traza en el mapa
+    property real avance: 1                   // cuánto se ve de esa línea
     property bool pausado: false              // se toca el mundo: los relatos se detienen o siguen
     property int turno: 0
     property int turnoVigilia: 0
@@ -164,7 +166,15 @@ Window {
         let L = activas(), v = L.length ? L[turnoVigilia++ % L.length] : -1
         voz.decir(I.relato(A, revisiones(L), ajustes.vigilia ? carta : null, v < 0 ? null : { c: v, nombre: miPerfil.cartas[v].params.n, cusp: natales[v].cusp }))
     }
-    function resaltar(t, n) { hablaT = t; hablaN = n; lienzo.requestPaint() }
+    function resaltar(t, n, a) {
+        hablaT = t; hablaN = n
+        hablaA = a === undefined ? -1 : a
+        avance = hablaA >= 0 ? 0 : 1
+        if (hablaA >= 0) tTrazo.restart(); else tTrazo.stop()
+        lienzo.requestPaint()
+    }
+    // La línea del aspecto se traza en poco más de medio segundo
+    Timer { id: tTrazo; interval: 50; repeat: true; onTriggered: { app.avance = Math.min(1, app.avance + 0.08); if (app.avance >= 1) stop(); lienzo.requestPaint() } }
     // El mundo es el botón de play y pausa
     function playPausa() {
         if (pausado) {
@@ -186,7 +196,7 @@ Window {
         onEmpieza: function (item) {
             // Adentro del rectángulo va la carta de la que se habla
             if (item.c >= 0 && item.c !== app.centro) app.ponerMapa(item.c)
-            app.resaltar(item.i, item.k)
+            app.resaltar(item.i, item.k, item.a)
         }
         onTermino: {
             app.resaltar(-1, -1)
@@ -375,7 +385,8 @@ Window {
                 ctx.reset()
                 if (!app.carta || width < 50) return
                 pos = R.dibujar(ctx, { w: width, h: height, cielo: app.carta, natal: app.centro >= 0 ? app.natales[app.centro] : null,
-                                    selT: app.sel >= 0 ? (app.selNatal ? -1 : app.sel) : app.hablaT, selN: app.sel >= 0 ? (app.selNatal ? app.sel : -1) : app.hablaN, A: A, G: G })
+                                    selT: app.sel >= 0 ? (app.selNatal ? -1 : app.sel) : app.hablaT, selN: app.sel >= 0 ? (app.selNatal ? app.sel : -1) : app.hablaN,
+                                    trazo: app.sel >= 0 ? '' : I.color(A, app.hablaA), avance: app.avance, A: A, G: G })
             }
         }
         Image {
@@ -401,7 +412,8 @@ Window {
         Rotulo {
             y: hoja.height - height
             width: hoja.width * 0.96
-            color: app.sel >= 0 || voz.actual || grabador.activo || app.aviso !== "" ? '#FBE103' : 'white'
+            color: app.sel < 0 && app.aviso === "" && app.hablaA >= 0 ? I.color(A, app.hablaA)
+                 : app.sel >= 0 || voz.actual || grabador.activo || app.aviso !== "" ? '#FBE103' : 'white'
             text: app.carta ? app.pieNormal() : ""
         }
         MouseArea {
@@ -471,7 +483,7 @@ Window {
         fs: Math.min(marco.width, marco.height * 0.6) * 0.05
         onMostrar: function (paso) {
             if (paso.c >= 0 && paso.c !== app.centro) app.ponerMapa(paso.c)
-            app.resaltar(paso.i, paso.k)
+            app.resaltar(paso.i, paso.k, paso.a)
         }
         onTermino: function (texto, malo) {
             app.resaltar(-1, -1)

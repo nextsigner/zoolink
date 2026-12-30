@@ -87,7 +87,8 @@ function medidas(w, h) {
              mundo: u * 0.112 }
 }
 
-// o: {w, h, cielo: {cusp, asc, c: [{g, r}]}, natal: {cusp, asc, c} o null, selT, selN (cuerpos resaltados, o -1), A: Astro.js, G: Glifos.js}
+// o: {w, h, cielo: {cusp, asc, c: [{g, r}]}, natal: {cusp, asc, c} o null, selT, selN (cuerpos resaltados, o -1),
+//     trazo: '' o el color del aspecto que se traza entre los dos, avance: cuánto se ve de esa línea, de 0 a 1, A: Astro.js, G: Glifos.js}
 // Devuelve dónde quedó cada cuerpo, para el toque: [{n: es natal, i, x, y, r}]
 function dibujar(ctx, o) {
     let A = o.A, G = o.G, car = o.cielo, M = medidas(o.w, o.h), pos = []
@@ -175,6 +176,20 @@ function dibujar(ctx, o) {
         indicador(p, rc, i)
     }
 
+    // --- Aspecto del que se habla: del grado del cuerpo en tránsito al del natal, cruzando el mapa ---
+    let trazo = o.trazo && o.natal && o.selT >= 0 && o.selN >= 0 ? o.trazo : ''
+    if (trazo) {
+        let p = a_(car.c[o.selT].g, 0), q = a_(o.natal.c[o.selN].g, M.banda), f = Math.max(0, Math.min(1, o.avance))
+        let r = { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f }
+        ctx.lineCap = 'round'
+        linea(p, r, 10, 'black'); linea(p, r, 6, trazo)         // con filo negro, para que se vea sobre los signos
+        ctx.lineCap = 'butt'
+        // Un punto en cada grado. En las conjunciones están casi juntos, y es lo que más se ve
+        let punto = function (z) { ctx.beginPath(); ctx.arc(z.x, z.y, gl * 0.26, 0, Math.PI * 2, false); ctx.fillStyle = trazo; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'black'; ctx.stroke() }
+        punto(p)
+        if (f === 1) punto(q)
+    }
+
     // --- Cuerpos: los natales por dentro del borde y los que están en tránsito por fuera ---
     // t: tamaño del glifo. pista: por dónde van. borde: de dónde sale la línea que marca el grado, y largo: cuánto avanza derecho
     let cuerpos = function (c, natal, sel, t, pista, sep, borde, largo) {
@@ -191,7 +206,7 @@ function dibujar(ctx, o) {
             let m0 = a_(e.g, borde), m1 = a_(e.g, borde + largo)
             ctx.beginPath(); ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y)
             ctx.lineTo(e.x - sentido * q.nx * t * 0.5, e.y - sentido * q.ny * t * 0.5)
-            ctx.lineWidth = es ? 4 : natal ? 2 : 1.5; ctx.strokeStyle = col; ctx.stroke()
+            ctx.lineWidth = es ? (trazo ? 6 : 4) : natal ? 2 : 1.5; ctx.strokeStyle = es && trazo ? trazo : col; ctx.stroke()
         }
         // Los fondos negros van todos antes que los glifos, para que ninguno tape a su vecino
         ctx.fillStyle = 'black'
