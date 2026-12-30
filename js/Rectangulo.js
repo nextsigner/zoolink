@@ -1,6 +1,6 @@
 .pragma library
 // Rectángulo zodiacal: el mapa dibujado sobre un rectángulo en vez de una rueda (Canvas 2D).
-// El Ascendente queda en la mitad del lado izquierdo y los signos giran al revés de las agujas,
+// El Ascendente de la carta natal queda en la mitad del lado izquierdo y los signos giran al revés de las agujas,
 // como en la rueda. Adentro van los cuerpos de una carta natal y afuera los que están en tránsito.
 // Cada grado ocupa el mismo largo del borde: los 12 signos miden igual, y dos
 // grados opuestos siempre quedan enfrentados con el centro en el medio.
@@ -101,13 +101,14 @@ function medidas(w, h) {
              mundo: u * 0.112 }
 }
 
-// o: {w, h, cielo: {cusp, asc, c: [{g, r}]}, natal: {c} o null, selT, selN (cuerpos resaltados, o -1), A: Astro.js, G: Glifos.js}
+// o: {w, h, cielo: {cusp, asc, c: [{g, r}]}, natal: {cusp, asc, c} o null, selT, selN (cuerpos resaltados, o -1), A: Astro.js, G: Glifos.js}
 // Devuelve dónde quedó cada cuerpo, para el toque: [{n: es natal, i, x, y, r}]
 function dibujar(ctx, o) {
     let A = o.A, G = o.G, car = o.cielo, M = medidas(o.w, o.h), pos = []
     let a = M.a, b = M.b, gl = M.gl, cx = o.w / 2, cy = o.h / 2, P = 4 * (a + b), rc = M.rc
+    let ori = (o.natal || car).asc, dentro = (o.natal || car).cusp     // el mapa se orienta por la carta de adentro
     // Punto del borde de una longitud, y el mismo punto más adentro (o más afuera, si es negativo)
-    let en = function (g) { return _borde(norm(g - car.asc) / 360 * P, a, b) }
+    let en = function (g) { return _borde(norm(g - ori) / 360 * P, a, b) }
     let hasta = function (g, ma, mb) { let p = _llevar(en(g), ma, mb); return { x: cx + p.x, y: cy + p.y } }
     let a_ = function (g, adentro) { return hasta(g, a - adentro, b - adentro) }
     let linea = function (p, q, ancho, color) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineWidth = ancho; ctx.strokeStyle = color; ctx.stroke() }
@@ -118,7 +119,7 @@ function dibujar(ctx, o) {
     // --- Signos: cada uno pinta su sector entero y después se tapa el interior de negro ---
     let puntas = [b, b + 2 * a, 3 * b + 2 * a, 3 * b + 4 * a].map(function (s) { return s / P * 360 })
     for (let s = 0; s < 12; s++) {
-        let g0 = norm(s * 30 - car.asc), p = a_(s * 30, 0), q = a_(s * 30 + 30, 0)
+        let g0 = norm(s * 30 - ori), p = a_(s * 30, 0), q = a_(s * 30 + 30, 0)
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(p.x, p.y)
         let E = []
         for (let k = 0; k < 4; k++) { let d = norm(puntas[k] - g0); if (d > 0 && d < 30) E.push(d) }
@@ -139,14 +140,14 @@ function dibujar(ctx, o) {
     }
     ctx.lineWidth = 1; ctx.strokeStyle = 'white'; ctx.stroke()
 
-    // --- Casas: del centro al indicador, cruzando el borde rojo ---
+    // --- Casas natales: del centro al borde rojo, con su número cerca del mundo ---
     for (let i = 0; i < 12; i++) {
         let eje = i % 3 === 0
-        linea({ x: cx, y: cy }, hasta(car.cusp[i], M.ca, M.cb), eje ? 3 : 1.5, eje ? 'white' : '#aaaaaa')
+        linea({ x: cx, y: cy }, a_(dentro[i], 0), eje ? 3 : 1.5, eje ? 'white' : '#aaaaaa')
     }
     // Sobre los colores de los signos la línea blanca no se distingue: ahí va con borde negro
     for (let i = 0; i < 12; i++) {
-        let p = a_(car.cusp[i], M.banda), q = a_(car.cusp[i], 0)
+        let p = a_(dentro[i], M.banda), q = a_(dentro[i], 0)
         linea(p, q, i % 3 === 0 ? 7 : 5, 'black'); linea(p, q, i % 3 === 0 ? 3 : 2, 'white')
     }
     for (let s = 0; s < 12; s++) {
@@ -154,7 +155,7 @@ function dibujar(ctx, o) {
         let m = s * 30 + 15, mejor = m, lejos = -1
         for (let d = 0; d <= 9; d += 3) for (let l = -1; l <= 1; l += 2) {
             let cerca = 99
-            for (let i = 0; i < 12; i++) cerca = Math.min(cerca, Math.abs(A.norm180(car.cusp[i] - m - d * l)))
+            for (let i = 0; i < 12; i++) cerca = Math.min(cerca, Math.abs(A.norm180(dentro[i] - m - d * l)))
             cerca = Math.min(cerca, 6)
             if (cerca > lejos + 0.01) { lejos = cerca; mejor = m + d * l }
         }
@@ -168,12 +169,18 @@ function dibujar(ctx, o) {
     ctx.lineWidth = 2; ctx.strokeStyle = 'red'
     ctx.strokeRect(cx - a - 1, cy - b - 1, 2 * a + 2, 2 * b + 2)
     ctx.lineJoin = 'round'
-    for (let i = 0; i < 12; i++) {
-        let eje = i % 3 === 0, p = hasta(car.cusp[i], M.ca, M.cb)
-        ctx.beginPath(); ctx.arc(p.x, p.y, rc, 0, Math.PI * 2, false)
+    let indicador = function (p, r, i) {
+        let eje = i % 3 === 0
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2, false)
         ctx.fillStyle = eje ? 'white' : 'black'; ctx.fill()
         ctx.lineWidth = 2; ctx.strokeStyle = 'white'; ctx.stroke()
-        texto('' + (i + 1), p.x, p.y + rc * 0.06, rc * 1.25, eje ? 'black' : 'white')
+        texto('' + (i + 1), p.x, p.y + r * 0.06, r * 1.25, eje ? 'black' : 'white')
+    }
+    // --- Casas del momento: del borde rojo hacia afuera ---
+    for (let i = 0; i < 12; i++) {
+        let eje = i % 3 === 0, p = hasta(car.cusp[i], M.ca, M.cb)
+        linea(a_(car.cusp[i], -1), p, eje ? 3 : 1.5, eje ? 'white' : '#aaaaaa')
+        indicador(p, rc, i)
     }
 
     // --- Cuerpos: los natales por dentro del borde y los que están en tránsito por fuera ---
@@ -211,6 +218,7 @@ function dibujar(ctx, o) {
     let f = M.calle + M.ext / 2
     cuerpos(car.c, false, o.selT, M.ext, _pista(a + f, b + f, M.ext * 0.8), M.ext * 1.62, 0, -M.calle * 0.5)
     if (o.natal) cuerpos(o.natal.c, true, o.selN, gl, _pista(a - M.anillo, b - M.anillo, gl * 2.2), gl * 1.16, M.banda, gl * 0.26)
+    if (o.natal) for (let i = 0; i < 12; i++) indicador(hasta(dentro[i], a * 0.285, b * 0.285), M.u * 0.027, i)
     // Atrás del mundo: en pausa es transparente, y las líneas no tienen que verse
     ctx.beginPath(); ctx.arc(cx, cy, M.mundo / 2, 0, Math.PI * 2, false); ctx.fillStyle = 'black'; ctx.fill()
     return pos

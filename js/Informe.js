@@ -12,7 +12,7 @@ function _repetido(i, k, a) {
     return a === 1 && (i === 11 || k === 11)
 }
 // Aspectos entre el cielo (transito) y una carta (natal), del más exacto al menos exacto:
-// [{i: cuerpo en tránsito, k: cuerpo natal, a: aspecto, o: orbe en grados}]
+// [{i: cuerpo en tránsito, k: cuerpo natal, a: aspecto, o: orbe en grados, h: casa natal por la que pasa i}]
 function buscar(A, transito, natal, orbe) {
     let L = []
     for (let i = 0; i < 20; i++) for (let k = 0; k < 20; k++) {
@@ -20,7 +20,7 @@ function buscar(A, transito, natal, orbe) {
         let d = Math.abs(A.norm180(transito.c[i].g - natal.c[k].g))
         for (let a = 0; a < 4; a++) {
             let o = Math.abs(d - aspectos[a].a)
-            if (o <= orbe && !_repetido(i, k, a)) L.push({ i: i, k: k, a: a, o: o })
+            if (o <= orbe && !_repetido(i, k, a)) L.push({ i: i, k: k, a: a, o: o, h: A.casaDe(transito.c[i].g, natal.cusp) })
         }
     }
     L.sort(function (x, y) { return x.o - y.o })
@@ -35,17 +35,19 @@ function _orbe(o) {
     if (!g && !m) return 'exacto'
     return 'a ' + (g ? _plural(g, 'grado') : '') + (g && m ? ' y ' : '') + (m ? _plural(m, 'minuto') : '')
 }
-// "Luna en trígono con Saturno natal, a 20 minutos"
-function texto(A, x) { return A.cuerpos[x.i] + ' en ' + aspectos[x.a].n + ' con ' + A.cuerpos[x.k] + ' natal, ' + _orbe(x.o) }
+// "Luna por la casa 8, en trígono con Saturno natal, a 20 minutos"
+function texto(A, x) { return A.cuerpos[x.i] + ' por la casa ' + x.h + ', en ' + aspectos[x.a].n + ' con ' + A.cuerpos[x.k] + ' natal, ' + _orbe(x.o) }
 // "Luna: 4 grados 43 minutos de Libra, casa 8"
-function posicion(A, i, b) {
+// h: casa
+function posicion(A, i, b, h) {
     let p = A.pos(b.g)
-    return A.cuerpos[i] + ': ' + _plural(p.gr, 'grado') + ' ' + _plural(p.mi, 'minuto') + ' de ' + A.signos[p.s] + ', casa ' + b.h + (b.r ? ', retrógrado' : '')
+    return A.cuerpos[i] + ': ' + _plural(p.gr, 'grado') + ' ' + _plural(p.mi, 'minuto') + ' de ' + A.signos[p.s] + ', casa ' + h + (b.r ? ', retrógrado' : '')
 }
 
 // Lo que se va a decir: [{t: texto, c: carta (-1 ninguna), i: cuerpo en tránsito y k: cuerpo natal a resaltar (-1 ninguno)}]
-// revisiones: [{c, nombre, aspectos}]. cielo: se dicen también todas las posiciones (vigilia)
-function relato(A, revisiones, cielo) {
+// revisiones: [{c, nombre, aspectos}]. cielo: se dicen también todas las posiciones (vigilia),
+// en las casas natales de base: {c, nombre, cusp}, o en las del momento si no hay
+function relato(A, revisiones, cielo, base) {
     let L = []
     for (let r = 0; r < revisiones.length; r++) {
         let v = revisiones[r], n = v.aspectos.length
@@ -54,8 +56,9 @@ function relato(A, revisiones, cielo) {
         for (let k = 0; k < n; k++) L.push({ t: texto(A, v.aspectos[k]), c: v.c, i: v.aspectos[k].i, k: v.aspectos[k].k })
     }
     if (cielo) {
-        L.push({ t: 'Posiciones de los cuerpos', c: -1, i: -1, k: -1 })
-        for (let i = 0; i < 20; i++) if (!cielo.c[i].falla) L.push({ t: posicion(A, i, cielo.c[i]), c: -1, i: i, k: -1 })
+        let c = base ? base.c : -1
+        L.push({ t: 'Posiciones de los cuerpos' + (base ? ', en las casas natales de ' + base.nombre : ''), c: c, i: -1, k: -1 })
+        for (let i = 0; i < 20; i++) if (!cielo.c[i].falla) L.push({ t: posicion(A, i, cielo.c[i], base ? A.casaDe(cielo.c[i].g, base.cusp) : cielo.c[i].h), c: c, i: i, k: -1 })
     }
     return L
 }

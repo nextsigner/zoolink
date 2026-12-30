@@ -109,8 +109,8 @@ Rectangle {
             Txt { width: parent.width; text: 'Mapa' }
             Opcion {
                 fs: r.fs
-                texto: 'Usar el lugar de la carta'
-                detalle: 'El mapa se calcula en las coordenadas de la carta que se está revisando. Si no, en Buenos Aires'
+                texto: 'Mapa del momento en el lugar de nacimiento'
+                detalle: 'Para las casas de afuera. Si no, se calculan en el lugar actual de la persona, o en Buenos Aires si el perfil no lo dice'
                 si: r.cfg.lugarDeCarta
                 onTocada: r.cfg.lugarDeCarta = !r.cfg.lugarDeCarta
             }

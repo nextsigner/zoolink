@@ -7,7 +7,7 @@ QtObject {
     id: r
     property string usuario: ""
     property string archivo: ""
-    property var cartas: []            // [{params, exts}], como los archivos de zoolv6
+    property var cartas: []            // [{params, exts, actual}]: como los archivos de zoolv6, más el lugar actual
     property string problema: ""
 
     // El mismo nombre que usan Runik y Juegos (UsuarioRunik.qml)
@@ -33,6 +33,9 @@ QtObject {
             if (!p) continue
             for (const n of ['d', 'm', 'a', 'h', 'min', 'gmt', 'lat', 'lon', 'alt']) p[n] = Number(p[n]) || 0
             p.n = String(p.n || "Sin nombre"); p.c = String(p.c || "")
+            // Dónde está la persona ahora (opcional): {c, lat, lon, alt}
+            let a = j.cartas[i].actual
+            if (a) { for (const n of ['lat', 'lon', 'alt']) a[n] = Number(a[n]) || 0; a.c = String(a.c || "") }
             L.push(j.cartas[i])
         }
         cartas = L

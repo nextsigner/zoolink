@@ -23,9 +23,10 @@ cálculos con Swiss Ephemeris.
 - Con varias cartas activas, adentro se ve la carta de la que habla la voz, y en cada revisión se pasa a otra.
 - La **franja de colores** son los 12 signos: fuego rojo, tierra amarillo, aire celeste, agua azul. Cada grado
   ocupa el mismo largo del borde, así que todos los signos miden igual y los opuestos quedan enfrentados.
-- El Ascendente está en la mitad del lado izquierdo y los signos giran al revés de las agujas del reloj, igual que
-  en la rueda. Las **líneas** son las cúspides de las casas del momento actual (sistema topocéntrico), y terminan en
-  el número de la casa que empieza ahí. Los números blancos llenos son los ángulos: 1, 4, 7 y 10.
+- **Casas natales**: las líneas de adentro, con su número cerca del mundo. El Ascendente natal está en la mitad del
+  lado izquierdo y los signos giran al revés de las agujas del reloj, igual que en zoolv6.
+- **Casas del momento**: las líneas de afuera, que terminan en un número. Se calculan en el lugar actual de la persona.
+- Cada número es el de la casa que empieza en esa línea. Los blancos llenos son los ángulos: 1, 4, 7 y 10.
 - Al **tocar un cuerpo**, abajo aparece su posición completa y su casa.
 - Al **tocar el mundo**, los relatos se ponen en pausa (el mundo se ve a media luz) o siguen. Al seguir se repite la
   frase que se cortó. En pausa el mapa se sigue actualizando y Pushover sigue avisando.
@@ -47,13 +48,20 @@ los archivos de zoolv6:
 }
 ```
 
+Cada carta puede llevar además el lugar donde está la persona **ahora**, al lado de `params`. Sirve para las casas
+del momento, las de afuera. Si no está, se usa Buenos Aires:
+
+```json
+"actual": { "c": "Madrid, España", "lat": 40.4168, "lon": -3.7038, "alt": 650 }
+```
+
 Para agregar una carta se copia el contenido de su archivo de zoolv6 dentro de `cartas`. **Este repositorio es
 público**: las cartas que no se quieran publicar van en `Documents/Zoolink` del celular.
 
 ## Informes
 
 Se informan conjunciones, oposiciones, trígonos y cuadraturas de los 20 cuerpos en tránsito con los 20 natales,
-del más exacto al menos exacto. Si no hay ninguno, la voz no dice nada (salvo en vigilia).
+del más exacto al menos exacto, y por qué casa natal pasa cada cuerpo en tránsito. Si no hay ninguno, la voz no dice nada (salvo en vigilia).
 
 ## Configuración
 
@@ -63,8 +71,7 @@ El botón de arriba a la derecha abre la configuración:
 - **Vigilia**: la voz repite sin parar las posiciones de todos los cuerpos, haya o no algo que informar.
 - **Informe por Pushover**: manda los aspectos cuando aparece uno nuevo, no en cada revisión. Llega siempre al
   celular de Ricardo Martín.
-- **Usar el lugar de la carta**: el mapa se calcula en las coordenadas de la carta que se está revisando, en vez
-  de Buenos Aires. Con varias cartas, cambia al pasar de una a otra.
+- **Mapa del momento en el lugar de nacimiento**: para las casas de afuera. Si está en NO, se usa el lugar actual.
 - **Espera entre la descripción de un cuerpo y otro**: de 0 a 30 segundos. Al empezar son 2. Vale también para los videos.
 - **Revisar cada**: de 1 minuto a 2 horas.
 - **Orbe**: de 15' a 5°. Al empezar es 1°.

@@ -36,6 +36,7 @@ Window {
     property int hablaN: -1                   // y cuerpo natal
     property bool pausado: false              // se toca el mundo: los relatos se detienen o siguen
     property int turno: 0
+    property int turnoVigilia: 0
     property string aviso: ""                 // cómo salió el video
     property real momento: 0                  // el del mapa que se ve (ms)
     property int sel: -1                      // cuerpo tocado
@@ -116,8 +117,12 @@ Window {
         for (let i = 0; i < natales.length; i++) if (ajustes.apagadas.indexOf("[" + miPerfil.clave(i) + "]") < 0) L.push(i)
         return L
     }
-    function lugarPara(i) { return ajustes.lugarDeCarta && i >= 0 ? miPerfil.cartas[i].params : casaCentral }
-    // Pone adentro la carta i, y calcula el cielo del momento en su lugar (o en Buenos Aires)
+    function lugarPara(i) {
+        if (i < 0) return casaCentral
+        let k = miPerfil.cartas[i]
+        return ajustes.lugarDeCarta ? k.params : k.actual || casaCentral
+    }
+    // Pone adentro la carta i, y calcula el cielo del momento en el lugar que corresponda
     function ponerMapa(i) {
         let l = lugarPara(i)
         carta = hacerCarta(momento, l, hsys)
@@ -152,7 +157,9 @@ Window {
     function informar() {
         pendiente = false
         if (!carta || grabador.activo) return
-        voz.decir(I.relato(A, revisiones(activas()), ajustes.vigilia ? carta : null))
+        // En vigilia, cada vuelta dice las posiciones en las casas natales de una de las cartas
+        let L = activas(), v = L.length ? L[turnoVigilia++ % L.length] : -1
+        voz.decir(I.relato(A, revisiones(L), ajustes.vigilia ? carta : null, v < 0 ? null : { c: v, nombre: miPerfil.cartas[v].params.n, cusp: natales[v].cusp }))
     }
     function resaltar(t, n) { hablaT = t; hablaN = n; lienzo.requestPaint() }
     // El mundo es el botón de play y pausa
@@ -256,8 +263,9 @@ Window {
     function hora(ms) { return F.horaTexto(local(ms)) }
     function fecha(ms) { return F.fechaCorta(local(ms)) }
     function detalle(i) {
-        let b = (selNatal ? natales[centro] : carta).c[i]
-        return A.cuerpos[i] + (selNatal ? " natal de " + miPerfil.cartas[centro].params.n : " en tránsito") + "\n" + A.posTexto(b.g) + ", casa " + b.h + (selNatal ? " natal" : "") + (b.r ? ", retrógrado" : "")
+        let b = (selNatal ? natales[centro] : carta).c[i], n = centro >= 0 ? miPerfil.cartas[centro].params.n : "", r = b.r ? ", retrógrado" : ""
+        if (selNatal) return A.cuerpos[i] + " natal de " + n + "\n" + A.posTexto(b.g) + ", casa " + b.h + r
+        return A.cuerpos[i] + " en tránsito, " + A.posTexto(b.g) + r + "\n" + (centro >= 0 ? "Casa natal " + A.casaDe(b.g, natales[centro].cusp) + ", casa del momento " : "Casa ") + b.h
     }
     function pieNormal() {
         if (aviso !== "") return aviso
