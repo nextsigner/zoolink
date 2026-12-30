@@ -74,7 +74,7 @@ Window {
     Pushover { id: avisador }
 
     // Volver de Android: primero cierra la configuración
-    onClosing: function (close) { if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (cartel.visible) { close.accepted = false; cartel.cerrar() } else if (dialogo.visible) { close.accepted = false; dialogo.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
+    onClosing: function (close) { if (actualizacion.abierto) { close.accepted = false; actualizacion.cerrar() } else if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (cartel.visible) { close.accepted = false; cartel.cerrar() } else if (dialogo.visible) { close.accepted = false; dialogo.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
 
     // --- Cálculo ---
     CargadorSwe {
@@ -514,6 +514,16 @@ Window {
         anchors.fill: parent
         onCerrado: { voz.finAviso(); if (!app.pausado && !voz.hablando && (app.pendiente || ajustes.vigilia)) tVuelta.restart() }
         onElegida: unik.reiniciar("folder=" + app.carpetaApp())
+    }
+    // F5: descargar la última versión de Zoolink y volver a abrirla. La voz se detiene mientras pregunta
+    Actualizacion {
+        id: actualizacion
+        fs: Math.min(marco.width, marco.height * 0.6) * 0.05
+        permitido: !grabador.activo && !tCambio.running
+        onAbiertoChanged: {
+            if (abierto) voz.decirAviso("¿Actualizar Zoolink?")
+            else if (!cartel.visible) { voz.finAviso(); if (!app.pausado && !config.visible && !dialogo.visible && !voz.hablando && (app.pendiente || ajustes.vigilia)) tVuelta.restart() }
+        }
     }
     }
 

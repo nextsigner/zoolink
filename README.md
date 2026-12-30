@@ -110,6 +110,7 @@ El video lleva un marco blanco de 2 px en el borde. El mapa ocupa el 90 % de la 
 |---|---|
 | **Ctrl + G** | Graba un video. |
 | **Ctrl + S** | Cambia por dónde sale la voz: automático, cada salida conectada (parlante, Bluetooth, auriculares, USB, HDMI) y, al final, el selector de Android, que es donde suelen aparecer las TV inalámbricas. Dice "Sonido" y el nombre por la salida nueva, y la recuerda. Usa [runik-acm-plugin](https://github.com/nextsigner/runik-acm-plugin), que se descarga la primera vez. El sonido del video grabado no cambia. |
+| **F5** | Pregunta si se quiere actualizar la aplicación. Con las flechas o Tab se elige **Sí** o **No**, y Enter confirma. Con Sí, Runik descarga la última versión y vuelve a abrir Zoolink. No funciona mientras se graba. |
 | **Ctrl + P** | En un escritorio (la TV con Smart Connect, por ejemplo), pone una ventana vertical de 9:16, de todo el alto, a la izquierda. |
 
 Android no deja que una ventana se cambie el tamaño, así que **Ctrl + P** abre otra en ese lugar y cierra la anterior.
@@ -134,6 +135,7 @@ En el celular la pantalla queda fija en vertical. No se apaga mientras la app es
 | `js/HusoArgentina.js` | Hora de Argentina en cada época |
 | `Perfil.qml`, `perfiles/` | Lectura del perfil, y los perfiles |
 | `Voz.qml`, `Pushover.qml` | Los dos modos de informar |
+| `Actualizacion.qml` | El cuadro de F5, copiado de judo |
 | `Aviso.qml` | Los avisos que hay que leer |
 | `DialogoVideo.qml`, `Grabador.qml`, `js/Guion.js` | El video. Se prueban con `node pruebas/guion.js` y `node pruebas/grabador.js` |
 | `js/Informe.js` | Búsqueda de aspectos y textos. Se prueba con `node pruebas/informe.js` |
