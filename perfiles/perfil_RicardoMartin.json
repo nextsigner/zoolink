@@ -1,0 +1,29 @@
+{
+  "usuario": "RicardoMartin",
+  "cartas": [
+    {
+      "params": {
+        "t": "vn",
+        "n": "Ricardo",
+        "g": "m",
+        "d": 20,
+        "m": 6,
+        "a": 1975,
+        "h": 23,
+        "min": 0,
+        "gmt": -3,
+        "lat": -35.475,
+        "lon": -69.58333,
+        "alt": 1402,
+        "c": "Malargüe, Mendoza, Argentina",
+        "tz": "America/Argentina/Mendoza",
+        "hsys": "T",
+        "data": "",
+        "ms": 1798634245825,
+        "f": false,
+        "msmod": 1798634245825
+      },
+      "exts": []
+    }
+  ]
+}

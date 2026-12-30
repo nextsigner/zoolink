@@ -93,7 +93,7 @@ function medidas(w, h) {
     let u = Math.min(w, h * 0.56)
     let banda = u * 0.066, gl = u * 0.082           // franja de los signos y tamaño de los glifos
     let anillo = banda + gl * 0.95                  // del borde al centro de los glifos
-    return { a: a, b: b, u: u, banda: banda, gl: gl, anillo: anillo, mundo: (a - anillo - gl * 1.75) * 2 }
+    return { a: a, b: b, u: u, banda: banda, gl: gl, anillo: anillo, mundo: a - anillo - gl * 1.75 }
 }
 
 // o: {w, h, carta: {cusp, asc, c: [{g, r}]}, sel, A: Astro.js, G: Glifos.js}
