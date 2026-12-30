@@ -19,3 +19,20 @@ assert.strictEqual(probar({ disco: '1.1.0' }).r, 'baja,graba')                  
 const p = probar({ disco: '1.1.0', usada: '1.1.0' }); assert.strictEqual(p.r, 'baja,reinicio'); assert.strictEqual(p.otra(), 'reinicio')
 assert.strictEqual(probar({ disco: '1.1.0', red: '' }).r, 'baja,error')
 console.log('grabador: bien')
+
+// En una ventana, la zona se mide cuando queda quieta: con el teclado abierto es más baja, y el video salía cortado a la derecha
+{
+    const cuerpo = src.match(/id: tQuieta[\s\S]*?onTriggered: \{([\s\S]*?)^        \}/m)[1], v = { width: 1200, height: 600 }
+    let zona = null, para = false
+    const g = { ventana: v, width: 338, height: 600, parte: null, cartel: '', nombre: 'a', plugin: { iniciarVentana(...a) { zona = a.slice(2); return true } }, terminar() {}, Qt: { rect: (x, y, width, height) => ({ x, y, width, height }) }, Math }
+    vm.createContext(g); vm.runInContext(f('filmarVentana')[0], g)
+    const t = { g, medida: '', veces: 0, stop() { para = true } }; vm.createContext(t)
+    const tic = () => { if (!para) vm.runInContext('(function () {' + cuerpo + '})()', t) }
+    tic(); tic(); tic()
+    v.height = g.height = 662; g.width = 372                    // se fue el teclado
+    tic(); tic(); assert.strictEqual(zona, null)
+    for (let i = 0; i < 9; i++) tic()
+    assert.deepStrictEqual(zona, [0, 0, 372 / 1200, 1]);
+    assert.ok(Math.abs(g.plugin.ancho / 1920 - 372 / 662) < 0.005)
+}
+console.log('zona del video: bien')

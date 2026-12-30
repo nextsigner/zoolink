@@ -10,7 +10,8 @@ Item {
     property bool activo: false              // desde Ctrl+G hasta que el archivo queda guardado
     property bool filmando: false            // ya se ve como en el video, sin carteles
     property var ventana: null               // si no es null, se graba solo esa ventana, sin capturar la pantalla
-    property rect parte: Qt.rect(0, 0, 1, 1) // y qué parte de ella, de 0 a 1
+    property rect parte: Qt.rect(0, 0, 1, 1) // y qué parte de ella, de 0 a 1. Se mide recién al empezar a filmar
+    readonly property real achique: 0.85     // todo lo que sale en el video, 15% más chico: los bordes los tapan TikTok y YouTube
     property var pasos: []
     property string nombre: ""               // del archivo
     property var paso: null                  // el que se ve
@@ -107,11 +108,10 @@ Item {
         plugin.cuadros = 30
         plugin.kbps = 9000
         if (ventana) {
-            // La forma del video es la de la app, en 1920 de alto
-            cartel = ""
-            plugin.alto = 1920
-            plugin.ancho = Math.max(160, Math.round(1920 * width / height / 16) * 16)
-            if (!plugin.iniciarVentana(nombre, ventana, parte.x, parte.y, parte.width, parte.height)) terminar("", plugin.error || "No se pudo empezar a grabar.")
+            // Al cerrarse el teclado del cuadro anterior la ventana cambia de alto: se espera a que quede quieta
+            Qt.inputMethod.hide()
+            tQuieta.medida = ""
+            tQuieta.restart()
             return
         }
         cartel = "Aceptá el cartel de Android para grabar la pantalla."
@@ -119,6 +119,28 @@ Item {
         plugin.ancho = 1080
         plugin.alto = Math.min(2560, Math.round(1080 * Math.max(Screen.width, Screen.height) / Math.min(Screen.width, Screen.height) / 16) * 16)
         if (!plugin.iniciar(nombre)) terminar("", plugin.error || "No se pudo empezar a grabar.")
+    }
+    Timer {
+        id: tQuieta
+        property string medida: ""
+        property int veces: 0
+        interval: 250
+        repeat: true
+        onTriggered: {
+            let m = g.ventana.width + "x" + g.ventana.height + " " + g.width + "x" + g.height
+            if (m !== medida) { medida = m; veces = 0; return }
+            if (++veces < 4) return
+            stop()
+            g.filmarVentana()
+        }
+    }
+    function filmarVentana() {
+        // La forma del video es la de la app, en 1920 de alto
+        cartel = ""
+        parte = Qt.rect(0, 0, width / ventana.width, height / ventana.height)
+        plugin.alto = 1920
+        plugin.ancho = Math.max(160, Math.round(1920 * width / height / 16) * 16)
+        if (!plugin.iniciarVentana(nombre, ventana, parte.x, parte.y, parte.width, parte.height)) terminar("", plugin.error || "No se pudo empezar a grabar.")
     }
     Timer { id: tiempo; onTriggered: if (g.guion) g.guion.pasoTiempo() }
 
@@ -133,6 +155,7 @@ Item {
     function terminar(archivo, error) {
         if (!activo) return
         tiempo.stop()
+        tQuieta.stop()
         if (guion) guion.parar()
         guion = null
         activo = false
@@ -179,20 +202,28 @@ Item {
         color: "black"
         Column {
             anchors.centerIn: parent
-            width: parent.width * 0.88
-            spacing: g.fs * 1.4
+            width: parent.width * 0.88 * g.achique
+            spacing: g.fs * 1.4 * g.achique
             Repeater {
                 model: fondo.datos ? fondo.datos.renglones : []
-                Letra { required property var modelData; width: parent.width; text: modelData[0]; font.pixelSize: g.fs * modelData[1] }
+                Letra { required property var modelData; width: parent.width; text: modelData[0]; font.pixelSize: g.fs * modelData[1] * g.achique }
             }
         }
         Letra {
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: parent.height * 0.14        // más abajo lo tapan TikTok y YouTube
+            anchors.bottomMargin: parent.height * 0.194       // más abajo lo tapan TikTok y YouTube
             anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width * 0.88
+            width: parent.width * 0.88 * g.achique
             text: fondo.datos ? fondo.datos.pie : ""
-            font.pixelSize: g.fs * 1.3
+            font.pixelSize: g.fs * 1.3 * g.achique
         }
+    }
+    // El marco del video, sobre el borde y por encima de todo
+    Rectangle {
+        anchors.fill: parent
+        visible: g.filmando
+        color: "transparent"
+        border.width: 2
+        border.color: "white"
     }
 }

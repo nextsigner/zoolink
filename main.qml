@@ -291,7 +291,6 @@ Window {
             // En un escritorio, o si la app no ocupa toda la ventana, se graba solo la app y no la pantalla
             let solo = franja || enEscritorio() || width > height
             grabador.ventana = solo ? app : null
-            grabador.parte = Qt.rect(0, 0, marco.width / width, marco.height / height)
             grabador.empezar(Guion.pasos(A, I, revisiones(cartas), l.d + " de " + F.meses[l.m - 1] + " de " + l.a, hora(momento), lugar, ajustes.espera),
                              "Zoolink " + nombres.slice(0, 4).join(" ") + " " + l.a + "-" + A.dd(l.m) + "-" + A.dd(l.d) + " " + A.dd(l.h) + "-" + A.dd(l.min))
         } catch (e) { avisar("No se pudo preparar el video: " + e); aplicar() }
@@ -370,14 +369,16 @@ Window {
     Item {
         id: marco
         height: parent.height
-        width: app.franja ? Math.min(parent.width, Math.round(parent.height * 9 / 16)) : parent.width
+        // Mientras se filma no cambia la parte de la ventana que ocupa: es la que toma el video
+        width: grabador.filmando && grabador.ventana ? parent.width * grabador.parte.width : app.franja ? Math.min(parent.width, Math.round(parent.height * 9 / 16)) : parent.width
 
     Item {
         id: hoja
         anchors.centerIn: parent
-        // El 90% de la pantalla: en TikTok y YouTube los bordes los tapan los botones y los títulos
-        height: parent.height * 0.9
-        width: Math.min(parent.width, parent.height * 0.75) * 0.9
+        // El 90% de la pantalla, y en el video 15% menos: en TikTok y YouTube los bordes los tapan los botones y los títulos
+        readonly property real escala: 0.9 * (grabador.filmando ? grabador.achique : 1)
+        height: parent.height * escala
+        width: Math.min(parent.width, parent.height * 0.75) * escala
         readonly property real libre: R.medidas(width, height).textos    // alto que queda para los textos
 
         Canvas {

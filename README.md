@@ -100,8 +100,9 @@ descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin
 que hace falta (`versionMinima`, en `Grabador.qml`) lo actualiza solo. Si Runik ya tenía cargado el anterior, ofrece reiniciar.
 Los avisos se muestran en letra grande, los dice la voz y quedan hasta que se cierran. Conviene activar *No molestar*.
 
-El mapa ocupa el 90 % de la pantalla, para que los botones y títulos de TikTok y YouTube no lo tapen. Se cambia en
-`hoja`, en `main.qml`.
+El video lleva un marco blanco de 2 px en el borde. El mapa ocupa el 90 % de la pantalla y, mientras se graba, todo
+(también las placas) se achica un 15 % más, para que los botones y títulos de TikTok y YouTube no lo tapen. Se cambia en
+`achique`, en `Grabador.qml`.
 
 ## Teclas
 
