@@ -43,19 +43,19 @@ function posicion(A, i, b) {
     return A.cuerpos[i] + ': ' + _plural(p.gr, 'grado') + ' ' + _plural(p.mi, 'minuto') + ' de ' + A.signos[p.s] + ', casa ' + b.h + (b.r ? ', retrógrado' : '')
 }
 
-// Lo que se va a decir: [{t: texto, c: carta (-1 ninguna), i: cuerpo a resaltar (-1 ninguno)}]
+// Lo que se va a decir: [{t: texto, c: carta (-1 ninguna), i: cuerpo en tránsito y k: cuerpo natal a resaltar (-1 ninguno)}]
 // revisiones: [{c, nombre, aspectos}]. cielo: se dicen también todas las posiciones (vigilia)
 function relato(A, revisiones, cielo) {
     let L = []
     for (let r = 0; r < revisiones.length; r++) {
         let v = revisiones[r], n = v.aspectos.length
         if (!n) continue
-        L.push({ t: 'Carta de ' + v.nombre + ': ' + _plural(n, 'aspecto'), c: v.c, i: -1 })
-        for (let k = 0; k < n; k++) L.push({ t: texto(A, v.aspectos[k]), c: v.c, i: v.aspectos[k].i })
+        L.push({ t: 'Carta de ' + v.nombre + ': ' + _plural(n, 'aspecto'), c: v.c, i: -1, k: -1 })
+        for (let k = 0; k < n; k++) L.push({ t: texto(A, v.aspectos[k]), c: v.c, i: v.aspectos[k].i, k: v.aspectos[k].k })
     }
     if (cielo) {
-        L.push({ t: 'Posiciones de los cuerpos', c: -1, i: -1 })
-        for (let i = 0; i < 20; i++) if (!cielo.c[i].falla) L.push({ t: posicion(A, i, cielo.c[i]), c: -1, i: i })
+        L.push({ t: 'Posiciones de los cuerpos', c: -1, i: -1, k: -1 })
+        for (let i = 0; i < 20; i++) if (!cielo.c[i].falla) L.push({ t: posicion(A, i, cielo.c[i]), c: -1, i: i, k: -1 })
     }
     return L
 }

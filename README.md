@@ -17,15 +17,18 @@ cálculos con Swiss Ephemeris.
 
 ## Cómo se lee
 
-- El **borde rojo** encierra el mapa. El Ascendente está en la mitad del lado izquierdo y los signos
-  giran al revés de las agujas del reloj, igual que en la rueda.
+- **Adentro** del rectángulo están los cuerpos de una carta natal del perfil, y **afuera** los que están en
+  tránsito en este momento. Son los 20 de [zoolv6](https://github.com/nextsigner/zoolv6), con su grado (en rojo,
+  retrógrado). Si hay varios juntos se separan, y una línea fina marca el grado exacto de cada uno.
+- Con varias cartas activas, adentro se ve la carta de la que habla la voz, y en cada revisión se pasa a otra.
 - La **franja de colores** son los 12 signos: fuego rojo, tierra amarillo, aire celeste, agua azul. Cada grado
   ocupa el mismo largo del borde, así que todos los signos miden igual y los opuestos quedan enfrentados.
-- Las **líneas** que salen del mundo son las cúspides de las casas (sistema topocéntrico). El número, donde la
-  línea corta el borde, es la casa que empieza ahí. Las blancas llenas son los ángulos: 1, 4, 7 y 10.
-- Los **glifos** son los 20 cuerpos de [zoolv6](https://github.com/nextsigner/zoolv6), con su grado. En rojo,
-  retrógrado. Si hay varios juntos se separan, y una línea fina marca el grado exacto de cada uno.
+- El Ascendente está en la mitad del lado izquierdo y los signos giran al revés de las agujas del reloj, igual que
+  en la rueda. Las **líneas** son las cúspides de las casas del momento actual (sistema topocéntrico), y terminan en
+  el número de la casa que empieza ahí. Los números blancos llenos son los ángulos: 1, 4, 7 y 10.
 - Al **tocar un cuerpo**, abajo aparece su posición completa y su casa.
+- Al **tocar el mundo**, los relatos se ponen en pausa (el mundo se ve a media luz) o siguen. Al seguir se repite la
+  frase que se cortó. En pausa el mapa se sigue actualizando y Pushover sigue avisando.
 
 ## Perfiles
 
@@ -65,6 +68,19 @@ El botón de arriba a la derecha abre la configuración:
 - **Revisar cada**: de 1 minuto a 2 horas.
 - **Orbe**: de 15' a 5°. Al empezar es 1°.
 
+## Grabar un video
+
+**Ctrl + G**, con el celular en vertical, graba un video en `Descargas/Zoolink <fecha y hora>.mp4`, como la
+aplicación [judo](https://github.com/nextsigner/judo):
+
+1. Android pide permiso para grabar la pantalla. Si deja elegir, hay que compartir la pantalla completa.
+2. "Ricardo Martín Pizarro presenta", y una placa con la fecha y las cartas que se van a ver.
+3. Cada carta activa en la configuración, con todos sus aspectos. Los dos cuerpos de cada aspecto se marcan en amarillo.
+4. El cierre: "Creado en Runik. Una aplicación desarrollada por Ricardo Martín Pizarro. Buenos Aires Argentina 2027".
+
+La voz también dice todas las placas. Con **Ctrl + G**, **Escape** o Atrás se cancela sin guardar. La primera vez
+descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin). Conviene activar *No molestar*.
+
 ## Otros detalles
 
 La pantalla queda fija en vertical y no se apaga mientras la app está abierta.
@@ -77,6 +93,7 @@ La pantalla queda fija en vertical y no se apaga mientras la app está abierta.
 | `Configuracion.qml` | Pantalla de configuración |
 | `Perfil.qml`, `perfiles/` | Lectura del perfil, y los perfiles |
 | `Voz.qml`, `Pushover.qml` | Los dos modos de informar |
+| `Grabador.qml`, `js/Guion.js` | El video. El guion se prueba con `node pruebas/guion.js` |
 | `js/Informe.js` | Búsqueda de aspectos y textos. Se prueba con `node pruebas/informe.js` |
 | `js/Rectangulo.js` | El dibujo del rectángulo zodiacal |
 | `js/Astro.js`, `js/Glifos.js`, `js/Fechas.js` | Copias de zoolv6 |

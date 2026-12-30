@@ -10,6 +10,7 @@ Item {
     property var cola: []
     property var actual: null             // lo que está diciendo
     readonly property bool hablando: actual !== null || cola.length > 0
+    property bool pausada: false          // la lista queda guardada, y al seguir repite lo que se cortó
     property bool _empezo: false
     property real _desde: 0
     signal empieza(var item)
@@ -27,11 +28,18 @@ Item {
     function decir(lista) { callar(); if (tts) cola = lista.slice() }
     function callar() { cola = []; actual = null; if (tts && tts.state === 1) tts.stop() }
 
+    function pausar() {
+        pausada = true
+        if (actual) { cola = [actual].concat(cola); actual = null }
+        if (tts && tts.state === 1) tts.stop()
+    }
+    function seguir() { pausada = false }
+
     // Estados: 0 lista, 1 hablando, 2 en pausa, 3 error, 4 preparando.
     // Se miran seguido, en lugar de confiar solo en las señales: si el motor de voz se saltea
     // un aviso, el relato sigue igual.
     Timer {
-        interval: 250; repeat: true; running: r.hablando && r.tts !== null
+        interval: 250; repeat: true; running: r.hablando && !r.pausada && r.tts !== null
         onTriggered: {
             let e = r.tts.state, pasaron = Date.now() - r._desde
             if (r.actual) {

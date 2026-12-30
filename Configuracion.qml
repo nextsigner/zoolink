@@ -175,6 +175,7 @@ Rectangle {
                 valor: (r.cfg.orbeMin >= 60 ? (r.cfg.orbeMin / 60) + '°' : r.cfg.orbeMin + "'")
                 onCambiar: function (n) { r.cfg.orbeMin = r.pasar([15, 30, 60, 120, 180, 300], r.cfg.orbeMin, n) }
             }
+            Txt { width: parent.width; text: 'Ctrl + G, desde el mapa: graba un video con el repaso de los mapas activados'; font.pixelSize: r.fs * 0.85 }
         }
     }
 }

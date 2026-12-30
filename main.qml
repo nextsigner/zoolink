@@ -5,6 +5,7 @@ import "js/Glifos.js" as G
 import "js/Rectangulo.js" as R
 import "js/Fechas.js" as F
 import "js/Informe.js" as I
+import "js/Guion.js" as Guion
 
 // Zoolink para Runik (Qt 6): el mapa del cielo de este momento en Buenos Aires, en un
 // rectángulo zodiacal pensado para la pantalla vertical. En cada revisión (cada 4 minutos, o lo
@@ -28,12 +29,17 @@ Window {
 
     property var carta: null
     property string lugar: casaCentral.c      // el del mapa que se ve
-    property int centro: -1                   // carta cuyo lugar usa el mapa, o -1
+    property int centro: -1                   // carta que se ve adentro del rectángulo, o -1
     property var natales: []                  // las cartas del perfil, ya calculadas
     property bool pendiente: false            // hubo una revisión mientras la voz decía la anterior
-    property int hablado: -1                  // cuerpo del que está hablando la voz
+    property int hablaT: -1                   // de qué habla la voz: cuerpo en tránsito
+    property int hablaN: -1                   // y cuerpo natal
+    property bool pausado: false              // se toca el mundo: los relatos se detienen o siguen
+    property int turno: 0
+    property string aviso: ""                 // cómo salió el video
     property real momento: 0                  // el del mapa que se ve (ms)
     property int sel: -1                      // cuerpo tocado
+    property bool selNatal: false             // y si es de los de adentro
     property bool falla: false
     property string estado: "Cargando…"
 
@@ -61,7 +67,7 @@ Window {
     Pushover { id: avisador }
 
     // Volver de Android: primero cierra la configuración
-    onClosing: function (close) { if (config.visible) { close.accepted = false; config.cerrar() } }
+    onClosing: function (close) { if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
 
     // --- Cálculo ---
     CargadorSwe {
@@ -110,7 +116,7 @@ Window {
         return L
     }
     function lugarPara(i) { return ajustes.lugarDeCarta && i >= 0 ? miPerfil.cartas[i].params : casaCentral }
-    // Pone en el mapa el momento actual, en el lugar de la carta i (o en Buenos Aires)
+    // Pone adentro la carta i, y calcula el cielo del momento en su lugar (o en Buenos Aires)
     function ponerMapa(i) {
         let l = lugarPara(i)
         carta = hacerCarta(momento, l, hsys)
@@ -123,7 +129,8 @@ Window {
         try {
             momento = Date.now()
             let L = activas()
-            ponerMapa(L.length ? L[0] : -1)
+            // Con varias cartas, cada revisión muestra la siguiente. Si la voz está hablando de una, sigue esa
+            ponerMapa(!L.length ? -1 : voz.hablando && L.indexOf(centro) >= 0 ? centro : L[turno++ % L.length])
             estado = ""
         } catch (e) {
             falla = true
@@ -132,7 +139,7 @@ Window {
             lienzo.requestPaint()
             return
         }
-        if (ajustes.pushover) avisar()
+        if (ajustes.pushover) avisarNuevos()
         // En vigilia el relato da vueltas solo, y cada vuelta toma lo último que se calculó
         if (voz.hablando || tVuelta.running) pendiente = true; else informar()
     }
@@ -140,30 +147,68 @@ Window {
         let l = lugarPara(i)
         return I.buscar(A, l === lugarPara(centro) ? carta : hacerCarta(momento, l, hsys), natales[i], ajustes.orbeMin / 60)
     }
+    function revisiones() { return activas().map(function (i) { return { c: i, nombre: miPerfil.cartas[i].params.n, aspectos: app.aspectosDe(i) } }) }
     function informar() {
         pendiente = false
-        if (!carta) return
-        let R = activas().map(function (i) { return { c: i, nombre: miPerfil.cartas[i].params.n, aspectos: app.aspectosDe(i) } })
-        voz.decir(I.relato(A, R, ajustes.vigilia ? carta : null))
+        if (!carta || grabador.activo) return
+        voz.decir(I.relato(A, revisiones(), ajustes.vigilia ? carta : null))
+    }
+    function resaltar(t, n) { hablaT = t; hablaN = n; lienzo.requestPaint() }
+    // El mundo es el botón de play y pausa
+    function playPausa() {
+        if (pausado) {
+            pausado = false
+            voz.seguir()
+            // Si mientras tanto hubo otra revisión, o no quedaba nada por decir, se empieza de nuevo
+            if (pendiente || !voz.hablando) { tVuelta.stop(); informar() }
+        } else {
+            pausado = true
+            voz.pausar()
+            resaltar(-1, -1)
+        }
     }
     Voz {
         id: voz
         onEmpieza: function (item) {
-            app.hablado = item.i
-            // El mapa pasa al lugar de la carta de la que se habla
-            if (ajustes.lugarDeCarta && item.c >= 0 && item.c !== app.centro) app.ponerMapa(item.c)
-            lienzo.requestPaint()
+            // Adentro del rectángulo va la carta de la que se habla
+            if (item.c >= 0 && item.c !== app.centro) app.ponerMapa(item.c)
+            app.resaltar(item.i, item.k)
         }
         onTermino: {
-            app.hablado = -1
-            lienzo.requestPaint()
+            app.resaltar(-1, -1)
             if (ajustes.vigilia || app.pendiente) tVuelta.restart()
         }
     }
+
+    // --- Video (Ctrl+G) ---
+    function grabar() {
+        if (grabador.activo) { grabador.cancelar(); return }
+        if (!carta || config.visible) return
+        aviso = ""
+        if (width > height) { avisar("Para grabar el video, poné el celular en vertical.", true); return }
+        if (!activas().length) { avisar("No hay ningún mapa activado para grabar.", true); return }
+        tVuelta.stop()
+        voz.callar()
+        sel = -1
+        resaltar(-1, -1)
+        momento = Date.now()
+        ponerMapa(activas()[0])
+        let f = F.local(momento, gmt)
+        grabador.empezar(Guion.pasos(A, I, revisiones(), f.d + " de " + F.meses[f.m - 1] + " de " + f.a, hora(momento), lugar),
+                         "Zoolink " + f.a + "-" + A.dd(f.m) + "-" + A.dd(f.d) + " " + A.dd(f.h) + "-" + A.dd(f.min))
+    }
+    function avisar(texto, malo) {
+        aviso = texto
+        tAviso.restart()
+        if (typeof accesibilidad !== "undefined") accesibilidad.anunciar(texto)
+    }
+    Timer { id: tAviso; interval: 12000; onTriggered: app.aviso = "" }
+    Shortcut { sequence: "Ctrl+G"; autoRepeat: false; onActivated: app.grabar() }
+    Shortcut { sequence: "Esc"; enabled: grabador.activo; onActivated: grabador.cancelar() }
     Timer { id: tVuelta; interval: 3000; onTriggered: app.informar() }
 
     // Pushover: solo cuando aparece algún aspecto que no estaba en el aviso anterior
-    function avisar() {
+    function avisarNuevos() {
         let antes = {}
         try { antes = JSON.parse(ajustes.avisados || "{}") } catch (e) { }
         let envios = []
@@ -186,22 +231,29 @@ Window {
     function aplicar() {
         tVuelta.stop()
         voz.callar()
-        hablado = -1
+        resaltar(-1, -1)
         if (carta) revisar()
     }
 
     // Se mira el reloj seguido, y no un solo Timer largo, para que al volver
     // a la app después de un rato el mapa se ponga al día enseguida
     Timer {
-        interval: 2000; repeat: true; running: app.carta !== null && !config.visible
+        interval: 2000; repeat: true; running: app.carta !== null && !config.visible && !grabador.activo
         onTriggered: { let d = Date.now() - app.momento; if (d >= app.cada || d < 0) app.revisar() }
     }
 
     function hora(ms) { let f = new Date(ms + gmt * 3600000); return A.dd(f.getUTCHours()) + ":" + A.dd(f.getUTCMinutes()) }
     function fecha(ms) { let f = new Date(ms + gmt * 3600000); return f.getUTCDate() + "/" + (f.getUTCMonth() + 1) + "/" + f.getUTCFullYear() }
     function detalle(i) {
-        let b = carta.c[i]
-        return A.cuerpos[i] + ": " + A.posTexto(b.g) + "\nCasa " + b.h + (b.r ? ", retrógrado" : "")
+        let b = (selNatal ? natales[centro] : carta).c[i]
+        return A.cuerpos[i] + (selNatal ? " natal de " + miPerfil.cartas[centro].params.n : " en tránsito") + "\n" + A.posTexto(b.g) + ", casa " + b.h + (selNatal ? " natal" : "") + (b.r ? ", retrógrado" : "")
+    }
+    function pieNormal() {
+        if (aviso !== "") return aviso
+        if (grabador.activo) return grabador.paso && grabador.paso.voz ? grabador.paso.voz : centro >= 0 ? "Carta de " + miPerfil.cartas[centro].params.n : ""
+        if (sel >= 0) return detalle(sel)
+        if (voz.actual) return voz.actual.t
+        return (centro >= 0 ? "Adentro: " + miPerfil.cartas[centro].params.n + ". " : "") + lugar + "\n" + (pausado ? "En pausa. " : "") + "Próxima revisión: " + hora(momento + cada)
     }
 
     // --- Pantalla: siempre vertical, aunque la ventana quede apaisada ---
@@ -210,7 +262,7 @@ Window {
         anchors.centerIn: parent
         height: parent.height
         width: Math.min(parent.width, parent.height * 0.75)
-        readonly property real libre: height * 0.1 - width * 0.092    // alto que queda para los textos
+        readonly property real libre: R.medidas(width, height).textos    // alto que queda para los textos
 
         Canvas {
             id: lienzo
@@ -222,7 +274,8 @@ Window {
                 let ctx = getContext('2d')
                 ctx.reset()
                 if (!app.carta || width < 50) return
-                pos = R.dibujar(ctx, { w: width, h: height, carta: app.carta, sel: app.sel >= 0 ? app.sel : app.hablado, A: A, G: G })
+                pos = R.dibujar(ctx, { w: width, h: height, cielo: app.carta, natal: app.centro >= 0 ? app.natales[app.centro] : null,
+                                    selT: app.sel >= 0 ? (app.selNatal ? -1 : app.sel) : app.hablaT, selN: app.sel >= 0 ? (app.selNatal ? app.sel : -1) : app.hablaN, A: A, G: G })
             }
         }
         Image {
@@ -231,6 +284,10 @@ Window {
             height: width
             visible: app.carta !== null
             source: "imgs/mundo.png"
+            opacity: app.pausado && !grabador.activo ? 0.5 : 1.0
+            Accessible.role: Accessible.Button
+            Accessible.name: app.pausado ? "En pausa. Tocá para seguir con los relatos" : "Pausar los relatos"
+            Accessible.onPressAction: app.playPausa()
             smooth: true
             mipmap: true
         }
@@ -244,20 +301,23 @@ Window {
         Rotulo {
             y: hoja.height - height
             width: hoja.width * 0.96
-            color: app.sel >= 0 || voz.actual ? '#FBE103' : 'white'
-            text: !app.carta ? "" : app.sel >= 0 ? app.detalle(app.sel) : voz.actual ? voz.actual.t : app.lugar + "\nPróxima revisión: " + app.hora(app.momento + app.cada)
+            color: app.sel >= 0 || voz.actual || grabador.activo || app.aviso !== "" ? '#FBE103' : 'white'
+            text: app.carta ? app.pieNormal() : ""
         }
         MouseArea {
             anchors.fill: parent
             onClicked: function (mouse) {
                 if (app.falla) { app.cargar(); return }
                 if (!app.carta) return
-                let m = -1, d = 1e9
+                let dx = mouse.x - width / 2, dy = mouse.y - height / 2
+                if (Math.sqrt(dx * dx + dy * dy) < R.medidas(width, height).mundo * 0.85) { app.playPausa(); return }
+                let m = null, d = 1e9
                 for (let i = 0; i < lienzo.pos.length; i++) {
                     let p = lienzo.pos[i], q = Math.sqrt((p.x - mouse.x) * (p.x - mouse.x) + (p.y - mouse.y) * (p.y - mouse.y))
-                    if (q < p.r && q < d) { d = q; m = p.i }
+                    if (q < p.r && q < d) { d = q; m = p }
                 }
-                app.sel = m === app.sel ? -1 : m
+                if (!m || (m.i === app.sel && m.n === app.selNatal)) app.sel = -1
+                else { app.selNatal = m.n; app.sel = m.i }
                 lienzo.requestPaint()
             }
         }
@@ -265,7 +325,7 @@ Window {
     // Botón de configuración, arriba a la derecha
     Rectangle {
         id: bConfig
-        visible: app.carta !== null
+        visible: app.carta !== null && !grabador.activo
         width: Math.max(28, Math.min(hoja.width * 0.1, hoja.libre * 0.85))
         height: width
         x: hoja.x + hoja.width * 0.97 - width
@@ -318,5 +378,19 @@ Window {
         cfg: ajustes
         sinVoz: voz.falta
         onCerrada: app.aplicar()
+    }
+    Grabador {
+        id: grabador
+        anchors.fill: parent
+        fs: Math.min(app.width, app.height * 0.6) * 0.05
+        onMostrar: function (paso) {
+            if (paso.c >= 0 && paso.c !== app.centro) app.ponerMapa(paso.c)
+            app.resaltar(paso.i, paso.k)
+        }
+        onTermino: function (texto, malo) {
+            app.resaltar(-1, -1)
+            app.avisar(texto, malo)
+            app.aplicar()
+        }
     }
 }

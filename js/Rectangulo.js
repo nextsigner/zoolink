@@ -1,7 +1,8 @@
 .pragma library
 // Rectángulo zodiacal: el mapa dibujado sobre un rectángulo en vez de una rueda (Canvas 2D).
 // El Ascendente queda en la mitad del lado izquierdo y los signos giran al revés de las agujas,
-// como en la rueda. Cada grado ocupa el mismo largo del borde: los 12 signos miden igual, y dos
+// como en la rueda. Adentro van los cuerpos de una carta natal y afuera los que están en tránsito.
+// Cada grado ocupa el mismo largo del borde: los 12 signos miden igual, y dos
 // grados opuestos siempre quedan enfrentados con el centro en el medio.
 
 function norm(g) { g = g % 360; return g < 0 ? g + 360 : g }
@@ -89,21 +90,26 @@ function _separar(L, sep, T) {
 
 // Medidas del dibujo para una pantalla de w x h
 function medidas(w, h) {
-    let a = w * 0.4, b = h * 0.4                    // el rectángulo es el 80% de la pantalla
+    let a = w * 0.34, b = h * 0.34                  // el rectángulo es el 68% de la pantalla
     let u = Math.min(w, h * 0.56)
-    let banda = u * 0.066, gl = u * 0.082           // franja de los signos y tamaño de los glifos
-    let anillo = banda + gl * 0.95                  // del borde al centro de los glifos
-    return { a: a, b: b, u: u, banda: banda, gl: gl, anillo: anillo, mundo: a - anillo - gl * 1.75 }
+    let banda = u * 0.056, gl = u * 0.07            // franja de los signos y tamaño de los glifos de adentro
+    let ext = u * 0.06, calle = u * 0.02            // glifos de afuera, y lugar que los separa del borde
+    let rc = u * 0.038                              // indicadores de las casas
+    let textos = h * 0.1 - w * 0.092                // alto que queda arriba y abajo para los textos
+    return { a: a, b: b, u: u, banda: banda, gl: gl, anillo: banda + gl * 0.95, ext: ext, calle: calle, rc: rc, textos: textos,
+             ca: w / 2 - rc - 2, cb: h / 2 - textos - rc - 2,     // por dónde van los indicadores: lo más lejos que entra
+             mundo: u * 0.112 }
 }
 
-// o: {w, h, carta: {cusp, asc, c: [{g, r}]}, sel, A: Astro.js, G: Glifos.js}
-// Devuelve dónde quedó cada cuerpo, para el toque: [{i, x, y, r}]
+// o: {w, h, cielo: {cusp, asc, c: [{g, r}]}, natal: {c} o null, selT, selN (cuerpos resaltados, o -1), A: Astro.js, G: Glifos.js}
+// Devuelve dónde quedó cada cuerpo, para el toque: [{n: es natal, i, x, y, r}]
 function dibujar(ctx, o) {
-    let A = o.A, G = o.G, car = o.carta, M = medidas(o.w, o.h), pos = []
-    let a = M.a, b = M.b, u = M.u, gl = M.gl, cx = o.w / 2, cy = o.h / 2, P = 4 * (a + b)
+    let A = o.A, G = o.G, car = o.cielo, M = medidas(o.w, o.h), pos = []
+    let a = M.a, b = M.b, gl = M.gl, cx = o.w / 2, cy = o.h / 2, P = 4 * (a + b), rc = M.rc
     // Punto del borde de una longitud, y el mismo punto más adentro (o más afuera, si es negativo)
     let en = function (g) { return _borde(norm(g - car.asc) / 360 * P, a, b) }
-    let a_ = function (g, adentro) { let p = _llevar(en(g), a - adentro, b - adentro); return { x: cx + p.x, y: cy + p.y } }
+    let hasta = function (g, ma, mb) { let p = _llevar(en(g), ma, mb); return { x: cx + p.x, y: cy + p.y } }
+    let a_ = function (g, adentro) { return hasta(g, a - adentro, b - adentro) }
     let linea = function (p, q, ancho, color) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineWidth = ancho; ctx.strokeStyle = color; ctx.stroke() }
     let texto = function (t, x, y, n, color) { ctx.font = 'bold ' + Math.max(9, Math.round(n)) + 'px sans-serif'; ctx.fillStyle = color; ctx.fillText(t, x, y) }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
@@ -133,11 +139,10 @@ function dibujar(ctx, o) {
     }
     ctx.lineWidth = 1; ctx.strokeStyle = 'white'; ctx.stroke()
 
-    // --- Casas: del centro al borde rojo, y ahí el indicador ---
-    let rc = Math.min(o.w * 0.042, o.h * 0.04)
+    // --- Casas: del centro al indicador, cruzando el borde rojo ---
     for (let i = 0; i < 12; i++) {
         let eje = i % 3 === 0
-        linea({ x: cx, y: cy }, a_(car.cusp[i], 0), eje ? 3 : 1.5, eje ? 'white' : '#aaaaaa')
+        linea({ x: cx, y: cy }, hasta(car.cusp[i], M.ca, M.cb), eje ? 3 : 1.5, eje ? 'white' : '#aaaaaa')
     }
     // Sobre los colores de los signos la línea blanca no se distingue: ahí va con borde negro
     for (let i = 0; i < 12; i++) {
@@ -164,37 +169,49 @@ function dibujar(ctx, o) {
     ctx.strokeRect(cx - a - 1, cy - b - 1, 2 * a + 2, 2 * b + 2)
     ctx.lineJoin = 'round'
     for (let i = 0; i < 12; i++) {
-        let eje = i % 3 === 0, p = a_(car.cusp[i], -rc - 1)
+        let eje = i % 3 === 0, p = hasta(car.cusp[i], M.ca, M.cb)
         ctx.beginPath(); ctx.arc(p.x, p.y, rc, 0, Math.PI * 2, false)
         ctx.fillStyle = eje ? 'white' : 'black'; ctx.fill()
         ctx.lineWidth = 2; ctx.strokeStyle = 'white'; ctx.stroke()
         texto('' + (i + 1), p.x, p.y + rc * 0.06, rc * 1.25, eje ? 'black' : 'white')
     }
 
-    // --- Cuerpos ---
-    let R = _pista(a - M.anillo, b - M.anillo, gl * 2.2), T = R[R.length - 1].s, L = []
-    for (let i = 0; i < 20; i++) if (!car.c[i].falla) L.push({ i: i, g: car.c[i].g, s: _enPista(R, 't', _angulo(en(car.c[i].g))).s })
-    _separar(L, gl * 1.16, T)
-    for (let k = 0; k < L.length; k++) {
-        let e = L[k], q = _enPista(R, 's', e.v), x = cx + q.x, y = cy + q.y, es = e.i === o.sel, col = es ? '#FBE103' : 'white'
-        let m0 = a_(e.g, M.banda), m1 = a_(e.g, M.banda + gl * 0.26)
-        e.q = q; e.x = x; e.y = y
-        ctx.beginPath(); ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y); ctx.lineTo(x - q.nx * gl * 0.5, y - q.ny * gl * 0.5)
-        ctx.lineWidth = es ? 4 : 2; ctx.strokeStyle = col; ctx.stroke()
+    // --- Cuerpos: los natales por dentro del borde y los que están en tránsito por fuera ---
+    // t: tamaño del glifo. pista: por dónde van. borde: de dónde sale la línea que marca el grado, y largo: cuánto avanza derecho
+    let cuerpos = function (c, natal, sel, t, pista, sep, borde, largo) {
+        let T = pista[pista.length - 1].s, L = [], sentido = natal ? 1 : -1
+        for (let i = 0; i < 20; i++) if (!c[i].falla) L.push({ i: i, g: c[i].g, s: _enPista(pista, 't', _angulo(en(c[i].g))).s })
+        _separar(L, sep, T)
+        for (let k = 0; k < L.length; k++) {
+            let e = L[k], q = _enPista(pista, 's', e.v), es = e.i === sel, col = es ? '#FBE103' : 'white'
+            let costado = Math.abs(q.nx) > Math.abs(q.ny)
+            e.x = cx + q.x; e.y = cy + q.y
+            if (natal) { e.tx = e.x + q.nx * t * 0.98; e.ty = e.y + q.ny * t * 0.9 }
+            else if (costado) { e.y -= t * 0.36; e.tx = e.x; e.ty = e.y + t * 0.82 }     // a los costados no entra al lado: va abajo
+            else { e.tx = e.x; e.ty = e.y - (q.ny > 0 ? 1 : -1) * t * 0.86 }
+            let m0 = a_(e.g, borde), m1 = a_(e.g, borde + largo)
+            ctx.beginPath(); ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y)
+            ctx.lineTo(e.x - sentido * q.nx * t * 0.5, e.y - sentido * q.ny * t * 0.5)
+            ctx.lineWidth = es ? 4 : natal ? 2 : 1.5; ctx.strokeStyle = col; ctx.stroke()
+        }
+        // Los fondos negros van todos antes que los glifos, para que ninguno tape a su vecino
+        ctx.fillStyle = 'black'
+        for (let k = 0; k < L.length; k++) {
+            ctx.beginPath(); ctx.arc(L[k].x, L[k].y, t * 0.52, 0, Math.PI * 2, false); ctx.fill()
+            ctx.beginPath(); ctx.arc(L[k].tx, L[k].ty, t * 0.42, 0, Math.PI * 2, false); ctx.fill()
+        }
+        for (let k = 0; k < L.length; k++) {
+            let e = L[k], es = e.i === sel
+            if (es) { ctx.beginPath(); ctx.arc(e.x, e.y, t * 0.6, 0, Math.PI * 2, false); ctx.fillStyle = '#FBE103'; ctx.fill() }
+            G.dibujar(ctx, G.cuerpos[e.i], e.x, e.y, t * (es ? 0.78 : 0.9), es ? 'black' : 'white')
+            texto(A.pos(e.g).gr + '°', e.tx, e.ty, t * 0.52, es ? '#FBE103' : c[e.i].r ? '#ff5a5a' : 'white')
+            pos.push({ n: natal, i: e.i, x: e.x, y: e.y, r: t * 1.1 })
+        }
     }
-    // Los fondos negros van todos antes que los glifos, para que ninguno tape a su vecino
-    for (let k = 0; k < L.length; k++) {
-        let e = L[k], q = e.q
-        e.tx = e.x + q.nx * gl * 0.98; e.ty = e.y + q.ny * gl * 0.9
-        ctx.beginPath(); ctx.arc(e.x, e.y, gl * 0.52, 0, Math.PI * 2, false); ctx.fillStyle = 'black'; ctx.fill()
-        ctx.beginPath(); ctx.arc(e.tx, e.ty, gl * 0.42, 0, Math.PI * 2, false); ctx.fill()
-    }
-    for (let k = 0; k < L.length; k++) {
-        let e = L[k], es = e.i === o.sel, retro = car.c[e.i].r
-        if (es) { ctx.beginPath(); ctx.arc(e.x, e.y, gl * 0.6, 0, Math.PI * 2, false); ctx.fillStyle = '#FBE103'; ctx.fill() }
-        G.dibujar(ctx, G.cuerpos[e.i], e.x, e.y, gl * (es ? 0.78 : 0.88), es ? 'black' : 'white')
-        texto(A.pos(e.g).gr + '°', e.tx, e.ty, gl * 0.5, es ? '#FBE103' : retro ? '#ff5a5a' : 'white')
-        pos.push({ i: e.i, x: e.x, y: e.y, r: gl * 1.1 })
-    }
+    let f = M.calle + M.ext / 2
+    cuerpos(car.c, false, o.selT, M.ext, _pista(a + f, b + f, M.ext * 0.8), M.ext * 1.62, 0, -M.calle * 0.5)
+    if (o.natal) cuerpos(o.natal.c, true, o.selN, gl, _pista(a - M.anillo, b - M.anillo, gl * 2.2), gl * 1.16, M.banda, gl * 0.26)
+    // Atrás del mundo: en pausa es transparente, y las líneas no tienen que verse
+    ctx.beginPath(); ctx.arc(cx, cy, M.mundo / 2, 0, Math.PI * 2, false); ctx.fillStyle = 'black'; ctx.fill()
     return pos
 }
