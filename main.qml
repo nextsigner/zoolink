@@ -74,7 +74,7 @@ Window {
     Pushover { id: avisador }
 
     // Volver de Android: primero cierra la configuración
-    onClosing: function (close) { if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (dialogo.visible) { close.accepted = false; dialogo.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
+    onClosing: function (close) { if (grabador.activo) { close.accepted = false; grabador.cancelar() } else if (cartel.visible) { close.accepted = false; cartel.cerrar() } else if (dialogo.visible) { close.accepted = false; dialogo.cancelar() } else if (config.visible) { close.accepted = false; config.cerrar() } }
 
     // --- Cálculo ---
     CargadorSwe {
@@ -210,7 +210,7 @@ Window {
         onSalidaChanged: ajustes.salida = salida
         onAviso: function (texto) { app.avisar(texto) }
         onCambio: function (texto) {
-            app.avisar(texto)
+            app.avisarCorto(texto)
             if (!app.pausado) voz.intercalar(texto)      // se escucha por la salida nueva
         }
     }
@@ -226,8 +226,9 @@ Window {
         let p = pantalla()
         return p ? p.escritorio : false
     }
+    function carpetaApp() { return decodeURIComponent(('' + Qt.resolvedUrl(".")).replace("file://", "")).replace(/\/+$/, "") }
     function ventanaVertical() {
-        if (grabador.activo || dialogo.visible) return
+        if (grabador.activo || dialogo.visible || cartel.visible) return
         if (franja) { franja = false; return }           // otra vez: vuelve a ocupar toda la ventana
         if (Qt.platform.os !== 'android') {
             visibility = Window.Windowed
@@ -242,12 +243,11 @@ Window {
         // Una ventana de Android no puede cambiarse el tamaño: se abre otra en su lugar y se cierra esta.
         // Si esta ya es la segunda, quiere decir que el equipo no respetó el tamaño: se usa solo la parte izquierda.
         if (p && p.escritorio && instancias.numero === 1) {
-            let carpeta = decodeURIComponent(('' + Qt.resolvedUrl(".")).replace("file://", "")).replace(/\/+$/, "")
-            tCambio.ranura = instancias.abrirEnArea("folder=" + carpeta, p.id, p.x, p.y, Math.round(p.h * 9 / 16), p.h)
+            tCambio.ranura = instancias.abrirEnArea("folder=" + carpetaApp(), p.id, p.x, p.y, Math.round(p.h * 9 / 16), p.h)
             if (tCambio.ranura > 0) {
                 tVuelta.stop()
                 voz.callar()
-                avisar("Abriendo la ventana vertical…")
+                avisarCorto("Abriendo la ventana vertical…")
                 tCambio.vueltas = 0
                 tCambio.start()
                 return
@@ -273,7 +273,7 @@ Window {
     // --- Video (Ctrl+G) ---
     function pedirVideo() {
         if (grabador.activo) { grabador.cancelar(); return }
-        if (!carta || config.visible || dialogo.visible) return
+        if (!carta || config.visible || dialogo.visible || cartel.visible) return
         aviso = ""
         if (marco.width > marco.height) { avisar(enEscritorio() ? "Apretá Ctrl + P para poner la ventana en vertical, y después Ctrl + G." : "Para grabar el video, poné el celular en vertical."); return }
         dialogo.abrir(activas(), local(Date.now()))
@@ -296,7 +296,13 @@ Window {
                              "Zoolink " + nombres.slice(0, 4).join(" ") + " " + l.a + "-" + A.dd(l.m) + "-" + A.dd(l.d) + " " + A.dd(l.h) + "-" + A.dd(l.min))
         } catch (e) { avisar("No se pudo preparar el video: " + e); aplicar() }
     }
-    function avisar(texto) {
+    // Lo que hay que leer: grande, con voz y hasta que se cierra
+    function avisar(texto, accion) {
+        cartel.abrir(texto, accion)
+        voz.decirAviso(texto)
+    }
+    // Lo que no importa si se pierde: abajo, 12 segundos
+    function avisarCorto(texto) {
         aviso = texto
         tAviso.restart()
         if (typeof accesibilidad !== "undefined") accesibilidad.anunciar(texto)
@@ -487,8 +493,13 @@ Window {
         }
         onTermino: function (texto, malo) {
             app.resaltar(-1, -1)
-            app.avisar(texto)
             app.aplicar()
+            app.avisar(texto)
+        }
+        onReiniciar: {
+            app.resaltar(-1, -1)
+            app.aplicar()
+            app.avisar("El plugin para grabar ya está actualizado. Falta reiniciar Runik para usarlo. Zoolink se abre solo, y ahí podés grabar.", "REINICIAR")
         }
     }
     DialogoVideo {
@@ -496,6 +507,12 @@ Window {
         anchors.fill: parent
         perfil: miPerfil
         onGrabar: function (cartas, fecha) { app.grabar(cartas, fecha) }
+    }
+    Aviso {
+        id: cartel
+        anchors.fill: parent
+        onCerrado: { voz.finAviso(); if (!app.pausado && !voz.hablando && (app.pendiente || ajustes.vigilia)) tVuelta.restart() }
+        onElegida: unik.reiniciar("folder=" + app.carpetaApp())
     }
     }
 

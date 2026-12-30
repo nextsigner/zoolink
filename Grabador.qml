@@ -18,8 +18,12 @@ Item {
     property var plugin: null
     property var guion: null
     readonly property string nombrePlugin: "runik-stream-plugin"
+    readonly property string versionMinima: "1.2.0"      // la primera con iniciarVentana()
+    property bool bajando: false             // esperando que se descargue el plugin
+    property bool bajado: false              // ya se descargó en esta sesión: no hace falta otra vez
     signal mostrar(var paso)
     signal termino(string texto, bool malo)
+    signal reiniciar()                       // el plugin nuevo ya está, pero Runik tiene el anterior en uso
 
     visible: activo
 
@@ -31,20 +35,40 @@ Item {
         filmando = false
         paso = null
         cartel = "Preparando la grabación…"
-        if (plugin) { prepararVoz(); return }
-        if (typeof plugins === "undefined") { terminar("", "Esta versión de Runik no puede grabar. Instalá la última."); return }
-        if (plugins.cargar(nombrePlugin) && crear()) { prepararVoz(); return }
-        // No está, o es una versión anterior, sin grabación
-        cartel = "Descargando lo que hace falta para grabar…"
+        if (typeof plugins === "undefined") { terminar("", "Esta APK de Runik no puede grabar. Hay que instalar la última."); return }
+        if (plugin && sirve()) { prepararVoz(); return }
+        if (bajado && plugin) { pedirReinicio(); return }
+        // Una librería ya cargada no se puede cambiar sin reiniciar Runik: si la del equipo es vieja, se actualiza antes de usarla
+        if (!plugin && !vieja() && plugins.cargar(nombrePlugin) && crear() && sirve()) { prepararVoz(); return }
+        cartel = "Actualizando el plugin para grabar…"
+        bajando = true
         plugins.instalar(nombrePlugin)
+    }
+    function sirve() { return plugin !== null && typeof plugin.iniciarVentana === "function" }
+    // ¿La versión descargada es anterior a la que hace falta? También true si no está
+    function vieja() {
+        try {
+            let v = JSON.parse(unik.getFile(plugins.carpeta(nombrePlugin) + "/plugin.json")).version.split("."), m = versionMinima.split(".")
+            for (let i = 0; i < 3; i++) if (Number(v[i]) !== Number(m[i])) return Number(v[i]) < Number(m[i])
+            return false
+        } catch (e) { return true }
+    }
+    function pedirReinicio() {
+        terminar("", "")
+        reiniciar()
     }
     Connections {
         target: typeof plugins !== "undefined" ? plugins : null
         function onInstalado(nombre, ok, error) {
-            if (nombre !== g.nombrePlugin || !g.activo || g.plugin) return
-            if (!ok) g.terminar("", "No se pudo descargar el plugin para grabar. " + error)
-            else if (g.crear()) g.prepararVoz()
-            else g.terminar("", "El plugin para grabar se actualizó. Cerrá Runik del todo, volvé a abrirlo y probá otra vez.")
+            if (nombre !== g.nombrePlugin || !g.bajando) return
+            g.bajando = false
+            if (ok) g.bajado = true
+            if (!g.activo) return
+            if (!ok) g.terminar("", "No se pudo descargar el plugin para grabar, " + g.nombrePlugin + ". " + error)
+            else if (g.plugin) g.pedirReinicio()
+            else if (!g.crear()) g.pedirReinicio()          // lo había cargado otra aplicación
+            else if (g.sirve()) g.prepararVoz()
+            else g.pedirReinicio()
         }
     }
     function crear() {
@@ -69,10 +93,6 @@ Item {
         return true
     }
     function prepararVoz() {
-        if (ventana && typeof plugin.iniciarVentana !== "function") {
-            terminar("", "Para grabar en el escritorio hace falta runik-stream-plugin 1.2.0. Abrí demo-stream en Runik con Actualizar, cerrá Runik del todo y volvé a abrirlo.")
-            return
-        }
         cartel = "Preparando la voz…"
         plugin.velocidad = -0.1
         plugin.prepararVoz(Guion.textos(pasos))
@@ -91,14 +111,14 @@ Item {
             cartel = ""
             plugin.alto = 1920
             plugin.ancho = Math.max(160, Math.round(1920 * width / height / 16) * 16)
-            if (!plugin.iniciarVentana(nombre, ventana, parte.x, parte.y, parte.width, parte.height)) terminar("", plugin.error)
+            if (!plugin.iniciarVentana(nombre, ventana, parte.x, parte.y, parte.width, parte.height)) terminar("", plugin.error || "No se pudo empezar a grabar.")
             return
         }
         cartel = "Aceptá el cartel de Android para grabar la pantalla."
         // El video tiene la forma de la pantalla
         plugin.ancho = 1080
         plugin.alto = Math.min(2560, Math.round(1080 * Math.max(Screen.width, Screen.height) / Math.min(Screen.width, Screen.height) / 16) * 16)
-        if (!plugin.iniciar(nombre)) terminar("", plugin.error)
+        if (!plugin.iniciar(nombre)) terminar("", plugin.error || "No se pudo empezar a grabar.")
     }
     Timer { id: tiempo; onTriggered: if (g.guion) g.guion.pasoTiempo() }
 
@@ -120,7 +140,7 @@ Item {
         paso = null
         cartel = ""
         if (error !== "") termino(error, true)
-        else termino("Video guardado en Descargas: " + archivo.substring(archivo.lastIndexOf("/") + 1), false)
+        else if (archivo !== "") termino("Video guardado en Descargas: " + archivo.substring(archivo.lastIndexOf("/") + 1), false)
     }
     Component.onDestruction: if (activo && plugin) plugin.cancelar()
     Connections {

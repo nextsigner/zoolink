@@ -96,7 +96,9 @@ Con **GRABAR** (o Enter) graba un video en `Descargas/Zoolink <cartas> <fecha y 
    `CIERRE`, `CIERRE_VOZ` y `CIERRE_MS`, en `js/Guion.js`.
 
 La voz también dice todas las placas. Con **Ctrl + G**, **Escape** o Atrás se cancela sin guardar. La primera vez
-descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin). Conviene activar *No molestar*.
+descarga [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin), y si el que hay en el equipo es anterior al
+que hace falta (`versionMinima`, en `Grabador.qml`) lo actualiza solo. Si Runik ya tenía cargado el anterior, ofrece reiniciar.
+Los avisos se muestran en letra grande, los dice la voz y quedan hasta que se cierran. Conviene activar *No molestar*.
 
 El mapa ocupa el 90 % de la pantalla, para que los botones y títulos de TikTok y YouTube no lo tapen. Se cambia en
 `hoja`, en `main.qml`.
@@ -131,7 +133,8 @@ En el celular la pantalla queda fija en vertical. No se apaga mientras la app es
 | `js/HusoArgentina.js` | Hora de Argentina en cada época |
 | `Perfil.qml`, `perfiles/` | Lectura del perfil, y los perfiles |
 | `Voz.qml`, `Pushover.qml` | Los dos modos de informar |
-| `DialogoVideo.qml`, `Grabador.qml`, `js/Guion.js` | El video. El guion se prueba con `node pruebas/guion.js` |
+| `Aviso.qml` | Los avisos que hay que leer |
+| `DialogoVideo.qml`, `Grabador.qml`, `js/Guion.js` | El video. Se prueban con `node pruebas/guion.js` y `node pruebas/grabador.js` |
 | `js/Informe.js` | Búsqueda de aspectos y textos. Se prueba con `node pruebas/informe.js` |
 | `js/Rectangulo.js` | El dibujo del rectángulo zodiacal |
 | `js/Astro.js`, `js/Glifos.js`, `js/Fechas.js` | Copias de zoolv6 |

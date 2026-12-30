@@ -32,7 +32,7 @@ Item {
     Component.onDestruction: if (tts) tts.stop()
 
     function decir(lista) { callar(); if (tts || acm) cola = lista.slice() }
-    function callar() { cola = []; actual = null; _fin = 0; _parar() }
+    function callar() { cola = []; actual = null; _fin = 0; if (!avisando) _parar() }
 
     function pausar() {
         pausada = true
@@ -40,6 +40,34 @@ Item {
         actual = null
         _fin = 0
         _parar()
+    }
+    // Un aviso (Aviso.qml): corta el relato y lo dice en el momento, aunque esté en pausa. Al cerrarlo, finAviso()
+    property bool avisando: false
+    function decirAviso(texto) {
+        if (!avisando) _antes = pausada
+        if (!pausada) pausar(); else _parar()
+        avisando = true
+        tAviso.texto = texto
+        tAviso.restart()
+    }
+    property bool _antes: false            // si ya estaba en pausa antes del aviso
+    function finAviso() {
+        if (!avisando) return
+        tAviso.stop()
+        avisando = false
+        _parar()
+        pausada = _antes
+    }
+    // Da tiempo a que la voz termine de cortar lo que decía
+    Timer {
+        id: tAviso
+        property string texto: ""
+        interval: 350
+        onTriggered: {
+            if (r._conAcm) r.acm.decir(texto)
+            else if (r.tts) r.tts.say(texto)
+            else if (typeof accesibilidad !== "undefined") accesibilidad.decir(texto)
+        }
     }
     function _parar() {
         if (tts && tts.state === 1) tts.stop()
